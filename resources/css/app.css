@@ -29,3 +29,17 @@
     --radius-card: 1rem;
     --shadow-card: 0 1px 2px rgb(35 34 63 / 0.04), 0 4px 16px rgb(35 34 63 / 0.06);
 }
+
+@layer base {
+    /* Latar cream dan teks ink untuk seluruh halaman (DESIGN 1.1) */
+    body {
+        background-color: var(--color-cream);
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+    }
+}
+
+/* Sembunyikan elemen Alpine (modal) sampai Alpine siap, agar tidak berkedip */
+[x-cloak] {
+    display: none !important;
+}

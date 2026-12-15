@@ -36,7 +36,7 @@ panel brand di halaman login.
 | `danger-soft` | #FBE4E4 | Latar toast error |
 | `warning` | #C98A12 | Teks peringatan stok menipis |
 | `warning-soft` | #FCF1D6 | Latar peringatan stok menipis |
-| `hidden` | #8A8A9E | Badge "Hidden" (abu-abu) |
+| `hidden` | #8A8A9E | Badge "Hidden" (abu-abu): latar `hidden` 20%, teks `ink` (kontras WCAG AA) |
 
 Kontras: teks putih di atas #6463B1 memiliki rasio ±5,3:1 (lolos WCAG AA). Teks di atas sage
 selalu memakai `sage-dark`, jangan putih.
@@ -106,14 +106,16 @@ Format uang: `Rp 15.000` (titik pemisah ribuan, tanpa desimal).
 │ POS          │   berisi kartu-kartu putih                    │
 │              │                                              │
 │ • Dashboard  │                                              │
-│ • Kelola Menu│                                              │
+│ • Kelola Data│                                              │
+│   Menu       │                                              │
 │ ...          │                                              │
 │ [Logout]     │                                              │
 └──────────────┴──────────────────────────────────────────────┘
 ```
 - Sidebar: latar putih, garis kanan `line`. Item menu: ikon Lucide + label, tinggi 44px,
   radius 12px. Item aktif: latar `primary-soft`, teks dan ikon `primary`, garis kiri 3px `primary`.
-- Isi sidebar menyesuaikan role. Admin Sprint 1: Dashboard, Kelola Menu.
+- Isi sidebar menyesuaikan role. Admin Sprint 1: Dashboard, Kelola Data Menu
+  (istilah SRS 5.1.1 c dan use case 4.3.3).
   Kasir Sprint 1: Dashboard. (Menu lain ditambahkan pada sprint terkait, bukan sekarang.)
 - Bagian bawah sidebar: chip pengguna (avatar inisial dalam lingkaran `primary-soft`,
   nama, role) dan tombol Logout bergaya outline.
@@ -163,15 +165,16 @@ kanan dengan total besar dan tombol **Bayar** `primary` besar. Menu habis: kartu
 |---|---|---|
 | `x-button` | primary, outline, danger, ghost | tinggi 40px (lg 48px), radius 12px, semibold 14px, transisi 150ms, focus ring 3px `primary` 30% |
 | `x-card` | default | `surface`, radius 16px, `shadow-card`, padding 24px |
-| `x-badge` | aktif (sage/sage-dark), hidden (abu), habis (danger-soft/danger), menipis (warning-soft/warning), info (primary-soft/primary) | radius penuh, 12px medium, padding 4×10px |
+| `x-badge` | aktif (sage/sage-dark), hidden (latar `hidden` 20% / teks `ink`), habis (danger-soft/danger), menipis (warning-soft/warning), info (primary-soft/primary) | radius penuh, 12px medium, padding 4×10px |
 | `x-input`, `x-select` | default, error | tinggi 44px, radius 12px, latar `surface-alt`, garis `line`, focus garis `primary` |
 | `x-toast` | sukses, error, peringatan | **pojok kanan atas**, lebar 360px, ikon + pesan, tutup otomatis 4 detik, bisa ditutup manual (Alpine.js). Dipicu dari session flash `success` / `error` / `warning` |
 | `x-modal` | konfirmasi hapus | overlay `ink` 40%, kartu putih radius 20px, ikon peringatan `danger`, judul "Hapus Menu", teks "Yakin ingin menghapus menu ini?", tombol "Batal" dan "Hapus" (danger) |
 
 ## 5. Ikon (Lucide)
-Dashboard `layout-dashboard`, Kelola Menu `coffee`, Logout `log-out`, Tambah `plus`,
+Dashboard `layout-dashboard`, Kelola Data Menu `coffee`, Logout `log-out`, Tambah `plus`,
 Ubah `pencil`, Hapus `trash-2`, Sukses `circle-check`, Error `circle-x`, Peringatan
-`triangle-alert`, Gambar kosong `image`. Ukuran 18–20px, stroke 1.75.
+`triangle-alert`, Gambar kosong `image`, Tutup toast `x`. Ukuran 18–20px (ikon tutup
+toast 16px), stroke 1.75.
 
 ## 6. Interaksi dan Aksesibilitas
 - Semua tombol dan input punya focus ring yang terlihat.

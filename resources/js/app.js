@@ -11,14 +11,15 @@ import {
     CircleX,
     TriangleAlert,
     Image,
+    X,
 } from 'lucide';
 
 // Alpine.js untuk interaksi kecil (toast, modal, tampil/sembunyi password)
 window.Alpine = Alpine;
 Alpine.start();
 
-// Hanya ikon yang dipakai di DESIGN.md bagian 5 yang dimuat, agar ukuran file kecil.
-// Pemakaian di Blade: <i data-lucide="coffee"></i>
+// Hanya ikon yang dipakai di DESIGN.md bagian 5 (+ ikon X untuk tutup toast) yang dimuat,
+// agar ukuran file kecil. Pemakaian di Blade: <i data-lucide="coffee"></i>
 createIcons({
     icons: {
         LayoutDashboard,
@@ -31,8 +32,26 @@ createIcons({
         CircleX,
         TriangleAlert,
         Image,
+        X,
     },
     attrs: {
         'stroke-width': 1.75,
     },
+});
+
+// Cegah kirim ganda: tombol submit dinonaktifkan setelah form dikirim (DESIGN 6)
+document.addEventListener('submit', (event) => {
+    event.target.querySelectorAll('button[type="submit"]').forEach((tombol) => {
+        tombol.disabled = true;
+    });
+});
+
+// Aktifkan kembali tombol jika halaman dibuka lagi lewat tombol Back browser
+window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) {
+        return;
+    }
+    document.querySelectorAll('button[type="submit"]:disabled').forEach((tombol) => {
+        tombol.disabled = false;
+    });
 });
