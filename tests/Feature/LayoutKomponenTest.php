@@ -23,17 +23,14 @@ class LayoutKomponenTest extends TestCase
      * Route dummy khusus test: halaman uji yang memakai layout app, dan nama route
      * yang dipakai sidebar (dibuat sungguhan di S1-04 dan S1-05).
      */
-    private function daftarkanRouteUji(bool $denganRouteSidebar = true): void
+    private function daftarkanRouteUji(): void
     {
-        Route::middleware('web')->group(function () use ($denganRouteSidebar) {
+        Route::middleware('web')->group(function () {
             Route::get('/uji-layout', fn () => view('layouts.app'));
-
-            if ($denganRouteSidebar) {
-                Route::get('/uji/admin/dashboard', fn () => 'ok')->name('admin.dashboard');
-                Route::get('/uji/kasir/dashboard', fn () => 'ok')->name('kasir.dashboard');
-                Route::get('/uji/menu', fn () => 'ok')->name('menu.index');
-                Route::post('/uji/logout', fn () => 'ok')->name('logout');
-            }
+            Route::get('/uji/admin/dashboard', fn () => 'ok')->name('admin.dashboard');
+            Route::get('/uji/kasir/dashboard', fn () => 'ok')->name('kasir.dashboard');
+            Route::get('/uji/menu', fn () => 'ok')->name('menu.index');
+            Route::post('/uji/logout', fn () => 'ok')->name('logout');
         });
 
         // Nama route diberikan setelah route masuk daftar, jadi daftar nama perlu diperbarui
@@ -80,17 +77,6 @@ class LayoutKomponenTest extends TestCase
             ->assertSee('action="'.route('logout').'"', false)
             ->assertSee('name="_token"', false)
             ->assertSee('Logout');
-    }
-
-    public function test_layout_tidak_error_dan_tidak_ada_tautan_jika_route_belum_ada(): void
-    {
-        // Tanpa route dummy: route menu.index belum ada sampai S1-05
-        $this->daftarkanRouteUji(denganRouteSidebar: false);
-        $admin = User::factory()->admin()->create();
-
-        $this->actingAs($admin)->get('/uji-layout')
-            ->assertOk()
-            ->assertDontSee('Kelola Data Menu');
     }
 
     // ---------- Halaman 403 ----------

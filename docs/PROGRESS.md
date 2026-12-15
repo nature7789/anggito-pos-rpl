@@ -17,7 +17,7 @@ Status: `Belum` · `Dikerjakan` · `Selesai`
 | S1-02 | Implementasi database: migration 9 tabel sesuai ERD, model + relasi, seeder akun, kategori, menu, `storage:link` | 4.5.1 ERD, 6.1 | sprint1-database | Selesai | 2026-12-16 |
 | S1-03 | Layout dan komponen UI: layout app (sidebar + topbar), komponen button, card, badge, input, toast, modal, halaman 403 | 3.1, 5.1.1 | sprint1-layout | Selesai | 2026-12-16 |
 | S1-04 | Autentikasi: login dengan role, blokir 3x/5 menit, logout, middleware role, Dashboard Admin dan Kasir | 4.1 SCP-001 a–e, 4.3.1, 5.1.3 a–d, 6.1 a, 6.2 a | sprint1-auth | Selesai | 2026-12-16 |
-| S1-05 | Kelola Data Menu: daftar, tambah (upload gambar), ubah, hapus + cek riwayat transaksi, status Hidden | 4.1 SCP-003 a–e, 4.3.3, 5.1.3 e, 6.1 c, 6.2 c | sprint1-menu | Belum | |
+| S1-05 | Kelola Data Menu: daftar, tambah (upload gambar), ubah, hapus + cek riwayat transaksi, status Hidden | 4.1 SCP-003 a–e, 4.3.3, 5.1.3 e, 6.1 c, 6.2 c | sprint1-menu | Selesai | 2026-12-16 |
 | S1-06 | Pengujian: feature test autentikasi dan menu (white box) + daftar skenario black box | Pertemuan 14 | sprint1-testing | Belum | |
 
 ### Hasil test
@@ -27,6 +27,7 @@ Status: `Belum` · `Dikerjakan` · `Selesai`
 | 2026-12-16 | `php artisan test` | S1-02: 7 test, 19 assertions, lulus |
 | 2026-12-16 | `php artisan test` | S1-03: 21 test, 77 assertions, lulus |
 | 2026-12-16 | `php artisan test` | S1-04: 50 test, 181 assertions, lulus |
+| 2026-12-16 | `php artisan test` | S1-05: 96 test, 384 assertions, lulus (sebelum perbaikan bug tombol Hapus: 96 test, 1 gagal) |
 
 ### Skenario black box Sprint 1 (diisi saat S1-06)
 | No | Skenario | Hasil yang diharapkan | Status |
@@ -64,6 +65,16 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 24 | Ikon (DESIGN 5) | — | + `eye`, `eye-off` | Tombol tampil/sembunyi password (DESIGN 3.2) | DESIGN disesuaikan |
 | 25 | Komponen `x-input` | — | Slot opsional `akhiran` | Tombol password berada di dalam kotak input | Catatan desain |
 | 26 | Username huruf besar | Username huruf kecil (6.1 a.1) | Di MySQL `ADMIN` tetap cocok dengan `admin`; blokir tetap per username huruf kecil | Collation MySQL tidak membedakan huruf besar/kecil | Catatan, dibahas di Review Sprint |
+| 27 | Gambar saat Tambah Menu (SRS 6.1 c.4, PRD 6.2) | SRS hanya mengatur format/ukuran; PRD: wajib saat tambah | Wajib saat tambah, pesan "Gambar wajib diunggah"; format/ukuran tetap "Format gambar harus JPG/PNG maksimal 2 MB" | Pesan lebih jelas (keputusan Ridho) | Penambahan pesan; PRD 6.2 disesuaikan |
+| 28 | Batas atas harga | Tidak diatur | Maksimal 4.294.967.295, pesan "Harga harus berupa angka positif" | Batas kolom int unsigned, mencegah error database | Catatan; PRD 6.2 disesuaikan |
+| 29 | `validasiInput(request): bool` | Class diagram: bool | Tetap bool; hasil validasi disimpan di atribut privat `$validator` | Supaya tipe kembalian sama dengan class diagram | Catatan (atribut tambahan) |
+| 30 | Tipe kembalian `getAll(): array`, `getMenuAktif(): array` | array | Collection Eloquent, diurutkan menurut nama menu | Collection adalah bentuk "array objek" di Laravel | Catatan |
+| 31 | Route menu | — | Resource route `/admin/menu` dengan parameter `{id}` (angka), tanpa route model binding | Signature `edit(id)`, `update(request, id)`, `destroy(id)` sama persis dengan class diagram | Catatan |
+| 32 | Toast hasil hapus menu yang punya riwayat | — | Toast peringatan (kuning) | Hapus ditolak, tetapi status berhasil diubah | Catatan |
+| 33 | Komponen x-button (DESIGN 4) | 4 varian | + `outline-primary`, `outline-danger`, ukuran `ikon` 40×40 | Tombol ikon Ubah/Hapus di tabel (DESIGN 3.4) | DESIGN disesuaikan |
+| 34 | Status di form Tambah Menu | Tidak diatur | "Aktif" terpilih saat form dibuka | Sesuai default kolom status di ERD/PRD 3.3 | Catatan; DESIGN 3.5 disesuaikan |
+| 35 | Istilah form | Use case 4.3.3: "Edit Menu" | Judul "Ubah Menu"; tombol aksi "Ubah" | Mengikuti PRD 4.2 dan istilah aksi di daftar | Catatan istilah |
+| 36 | Temuan uji manual: tombol Hapus di Daftar Menu (SRS 5.1.1 b, sequence 4.6.3) | Klik Hapus menampilkan konfirmasi "Yakin ingin menghapus menu ini?" | Bug: modal tidak muncul di semua baris, karena tombol berada di luar elemen ber-`x-data` sehingga Alpine tidak memasang `x-on:click` | Ditemukan Ridho saat uji di browser. Test lama hanya mengecek teks HTML, bukan struktur scope Alpine | Diperbaiki dengan `x-data` pada pembungkus halaman `menu/index`. Ditambah test DOM yang memeriksa tombol ada di dalam `x-data`, `data-action` ke `menu.destroy`, event modal, dan form POST + `_token` + `_method=DELETE`. Audit seluruh view: tidak ada direktif Alpine lain di luar `x-data`. Bukan deviasi SRS |
 
 ### Daftar screenshot untuk laporan RPL
 - [ ] Struktur folder project dan `.env` (tanpa password)
@@ -75,6 +86,10 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 - [ ] Dashboard Admin dan Dashboard Kasir
 - [ ] Halaman 403 saat Kasir membuka Kelola Menu
 - [ ] Daftar menu, form tambah, form ubah, validasi error, modal hapus, toast sukses, toast tolak hapus
+- [ ] Form tambah: kosong, pratinjau gambar, dan error validasi; form ubah terisi data lama
+- [ ] Toast "Menu berhasil ditambahkan / diupdate / dihapus"
+- [ ] Toast Hidden (menu punya riwayat: tambahkan satu baris `transaksi` + `detail_transaksi` lewat phpMyAdmin, lalu hapus menu itu)
+- [ ] Modal "Hapus Menu" muncul setelah tombol Hapus diklik (bukti perbaikan temuan No 36)
 - [ ] Coding AuthController, middleware role, MenuController, model Menu
 - [ ] Hasil `php artisan route:list` (route dan middleware)
 - [ ] Hasil `php artisan test`

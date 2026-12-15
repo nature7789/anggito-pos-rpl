@@ -142,14 +142,15 @@ untuk role tersebut. Jangan membuat angka omzet/grafik palsu; isi ringkasan dibu
 - Header: judul "Kelola Data Menu" + tombol `primary` "+ Tambah Menu" di kanan.
 - Kartu putih berisi tabel: Gambar (thumbnail 48×48 radius 10px; placeholder ikon cangkir di
   latar `surface-alt` jika kosong), Nama Menu, Kategori, Harga (rata kanan), Status (badge),
-  Aksi (tombol ikon Ubah `primary` outline, Hapus `danger` outline).
+  Aksi (tombol ikon Ubah `outline-primary`, Hapus `outline-danger`).
 - Header tabel latar `surface-alt`, baris dipisah garis `line`, hover `primary-soft` 40%.
 - Kondisi kosong: ikon, teks "Belum ada menu", dan tombol Tambah Menu.
 
 ### 3.5 Form Tambah/Ubah Menu
-Kartu putih lebar maksimum 720px, dua kolom: kiri area upload gambar (kotak putus-putus
-`line`, pratinjau gambar setelah dipilih, keterangan "JPG/PNG, maks 2 MB"), kanan input
-Nama Menu, Kategori (select), Harga (prefix "Rp"), Status (segmented Aktif/Hidden).
+Kartu putih lebar maksimum 720px, dua kolom: kiri area upload gambar dengan label "Gambar"
+(kotak putus-putus `line`, pratinjau gambar setelah dipilih, keterangan "JPG/PNG, maks 2 MB"),
+kanan input Nama Menu, Kategori (select), Harga (prefix "Rp"), Status (segmented Aktif/Hidden,
+"Aktif" terpilih saat form tambah dibuka).
 Tombol kanan bawah: "Batal" (outline) dan "Simpan" (`primary`).
 Pesan validasi tampil di bawah input terkait (teks `danger` 13px) dan toast error.
 
@@ -164,7 +165,7 @@ kanan dengan total besar dan tombol **Bayar** `primary` besar. Menu habis: kartu
 
 | Komponen | Varian | Aturan |
 |---|---|---|
-| `x-button` | primary, outline, danger, ghost | tinggi 40px (lg 48px), radius 12px, semibold 14px, transisi 150ms, focus ring 3px `primary` 30% |
+| `x-button` | primary, outline, danger, ghost, outline-primary, outline-danger | tinggi 40px (lg 48px), radius 12px, semibold 14px, transisi 150ms, focus ring 3px `primary` 30%; ukuran `ikon` 40×40 untuk tombol hanya ikon (wajib `aria-label`) |
 | `x-card` | default | `surface`, radius 16px, `shadow-card`, padding 24px |
 | `x-badge` | aktif (sage/sage-dark), hidden (latar `hidden` 20% / teks `ink`), habis (danger-soft/danger), menipis (warning-soft/warning), info (primary-soft/primary) | radius penuh, 12px medium, padding 4×10px |
 | `x-input`, `x-select` | default, error | tinggi 44px, radius 12px, latar `surface-alt`, garis `line`, focus garis `primary` |

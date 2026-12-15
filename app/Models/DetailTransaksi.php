@@ -27,4 +27,12 @@ class DetailTransaksi extends Model
     {
         return $this->belongsTo(Menu::class, 'id_menu', 'id_menu');
     }
+
+    /**
+     * True jika menu pernah tercatat di transaksi (dipakai sebelum menu dihapus).
+     */
+    public static function cekMenuDipakai(int|string $idMenu): bool
+    {
+        return static::where('id_menu', $idMenu)->exists();
+    }
 }
