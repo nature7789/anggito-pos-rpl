@@ -176,8 +176,9 @@ SRS 4.1 SCP-003 a–e, use case 4.3.3, keamanan 5.1.3 e.
 4. **Hapus menu**: klik Hapus → modal konfirmasi "Yakin ingin menghapus menu ini?".
    - Jika menu **belum pernah** ada di `detail_transaksi` → hapus (beserta file gambarnya) →
      "Menu berhasil dihapus".
-   - Jika **sudah pernah** → tolak, tampilkan: "Menu tidak dapat dihapus karena masih ada di
-     riwayat transaksi. Ubah status menjadi 'Hidden' saja."
+   - Jika **sudah pernah** → status menu otomatis diubah ke Hidden (`ubahStatusHidden(id)` →
+     `setStatus('Hidden')`), tampilkan: "Menu tidak dapat dihapus karena masih ada di riwayat
+     transaksi. Status menu diubah menjadi 'Hidden'."
 5. **Ubah status Hidden**: status dapat diubah melalui form Ubah. Menu Hidden tidak tampil di
    halaman POS (Sprint 2), tetapi tetap ada di daftar menu admin dan riwayat transaksi.
 
@@ -199,27 +200,48 @@ harian/mingguan/bulanan (Omzet − HPP − Biaya Operasional), ekspor PDF.
 
 ---
 
-## 5. Class Diagram (SRS 4.5.2) — nama yang harus diikuti
+## 5. Class Diagram (SRS 4.5.2.1 dan 4.5.2.3) — nama yang harus diikuti
 
-### 5.1 Autentikasi (Sprint 1)
-| Class | Atribut | Function |
-|---|---|---|
-| LoginView (`auth/login.blade.php`) | inputUsername, inputPassword, pilihanRole | tampilkan form, tampilkan pesan error |
-| AuthController | maxPercobaan = 3, durasiBlokir = 5 (menit) | showLogin(), login(request), logout(), validasiKredensial(username, password, role): bool, cekBlokirLogin(username): bool, catatPercobaanGagal(username), arahkanByRole(role) |
-| User (model) | id_user, nama, username, password, role | |
+Ditulis persis seperti class diagram SRS. Tanda `+` public, `-` private.
 
-### 5.2 Data Menu (Sprint 1)
-| Class | Atribut | Function |
-|---|---|---|
-| DaftarMenuView (`menu/index.blade.php`) | daftarMenu | tampilkan daftar, konfirmasi hapus, notifikasi |
-| FormMenuView (`menu/form.blade.php`) | inputNamaMenu, inputKategori, inputHarga, inputGambar, inputStatus | form tambah, form edit, pesan error |
-| MenuController | — | index(), create(), store(request), edit(id), update(request, id), destroy(id), validasiInput(request), cekRiwayatTransaksi(id): bool, ubahStatusHidden(id) |
-| Menu (model) | id_menu, nama_menu, harga, gambar, status, id_kategori | relasi kategori(), detailTransaksi(); scope menu aktif |
-| KategoriMenu (model) | id_kategori, nama_kategori | relasi menu() |
-| DetailTransaksi (model) | id_detail, id_transaksi, id_menu, jumlah, harga, subtotal, catatan | cekMenuDipakai(idMenu): bool |
+### 5.1 Autentikasi Sistem (SRS 4.5.2.1)
+| Class | Stereotype / file | Atribut | Function |
+|---|---|---|---|
+| LoginView | «view» `auth/login.blade.php` | inputUsername: string, inputPassword: string, pilihanRole: string | + tampilkanFormLogin(), + sesuaikanFormByRole(role), + submitLogin(), + tampilkanPesanError(pesan) |
+| AuthController | «controller» | maxPercobaan: int = 3, durasiBlokir: int = 5 (menit) | + showLogin(), + login(request), + logout(), - validasiKredensial(username, password): bool, - cekBlokirLogin(username): bool, - catatPercobaanGagal(username), - arahkanByRole(role) |
+| User | «model» tabel `users` | id_user: int, nama: string, username: string, password: string (hash), role: string | + cariByUsername(username): User, + verifikasiPassword(password): bool, + getRole(): string |
+| DashboardKasirView | «view» `dashboard/kasir.blade.php` | — | + tampilkanDashboardKasir() |
+| DashboardAdminView | «view» `dashboard/admin.blade.php` | — | + tampilkanDashboardAdmin() |
 
-Catatan: `validasiInput(request)` di Laravel praktis mengembalikan array data valid, bukan bool.
-Jika itu yang dipakai, catat sebagai deviasi di PROGRESS.
+Relasi: LoginView 1–1 AuthController (kirim kredensial); AuthController 1–0..* User (validasi);
+AuthController «redirect» DashboardKasirView (role Kasir) dan DashboardAdminView (role Admin).
+
+### 5.2 Mengelola Data Menu (SRS 4.5.2.3)
+| Class | Stereotype / file | Atribut | Function |
+|---|---|---|---|
+| DaftarMenuView | «view» `menu/index.blade.php` | daftarMenu: array | + tampilkanDaftarMenu(), + tampilkanKonfirmasiHapus(), + tampilkanNotifikasi(pesan) |
+| FormMenuView | «view» `menu/form.blade.php` | inputNamaMenu: string, inputKategori: int, inputHarga: float, inputGambar: file, inputStatus: string | + tampilkanFormTambah(), + tampilkanFormEdit(menu), + tampilkanPesanError(pesan) |
+| MenuController | «controller» | — | + index(), + create(), + store(request), + edit(id), + update(request, id), + destroy(id), - validasiInput(request): bool, - cekRiwayatTransaksi(id): bool, - ubahStatusHidden(id) |
+| Menu | «model» tabel `menu` | id_menu: int, nama_menu: string, harga: float, gambar: string, status: string, id_kategori: int | + getAll(): array, + getMenuAktif(): array, + getMenuTanpaResep(): array, + cariById(id): Menu, + simpan(), + ubah(), + hapus(), + setStatus(status) |
+| KategoriMenu | «model» tabel `kategori_menu` | id_kategori: int, nama_kategori: string | + getAll(): array |
+| DetailTransaksi | «model» tabel `detail_transaksi` | id_detail: int, id_transaksi: int, id_menu: int, jumlah: int, harga: float, subtotal: float, catatan: string | + cekMenuDipakai(idMenu): bool |
+
+Relasi: DaftarMenuView 1–1 MenuController; FormMenuView 1–1 MenuController;
+MenuController 1–0..* Menu (kelola); MenuController «use» KategoriMenu;
+MenuController «use» DetailTransaksi (cek riwayat); KategoriMenu 1–0..* Menu (mengelompokkan);
+Menu 1–0..* DetailTransaksi (tercatat dalam).
+
+### 5.3 Catatan implementasi
+- Jadwal pembuatan: relasi Eloquent (S1-02); function User (S1-04); function Menu,
+  KategoriMenu, DetailTransaksi (S1-05); Menu::getMenuTanpaResep() (Sprint 2, butuh resep).
+- Relasi Eloquent `kategori()`, `menu()`, `detailTransaksi()` adalah wujud garis asosiasi
+  di class diagram, bukan function tambahan.
+- Tipe float di class diagram diimplementasikan sebagai int (uang) dan decimal(10,2)
+  (stok/takaran), sesuai SRS 6.1. Lihat deviasi PROGRESS.
+- `validasiInput(request)` di Laravel praktis mengembalikan array data valid, bukan bool.
+  Jika itu yang dipakai, catat sebagai deviasi di PROGRESS.
+- Pengecekan role saat login tetap wajib (SCP-001 a, d) walaupun signature
+  validasiKredensial(username, password) tidak memuat role; caranya ditentukan di rencana S1-04.
 
 ---
 
@@ -245,7 +267,7 @@ password minimal 8 karakter berisi huruf, angka, dan karakter khusus.
 | harga | wajib, bilangan bulat > 0 | "Harga harus berupa angka positif" |
 | gambar | wajib saat tambah, opsional saat ubah; jpg/jpeg/png; maks 2 MB | "Format gambar harus JPG/PNG maksimal 2 MB" |
 | status | wajib, `Aktif` atau `Hidden` | "Status wajib dipilih" |
-| hapus | cek riwayat transaksi | "Menu tidak dapat dihapus karena masih ada di riwayat transaksi. Ubah status menjadi 'Hidden' saja." |
+| hapus | cek riwayat transaksi | "Menu tidak dapat dihapus karena masih ada di riwayat transaksi. Status menu diubah menjadi 'Hidden'." |
 
 Pesan sukses: "Menu berhasil ditambahkan", "Menu berhasil diupdate", "Menu berhasil dihapus".
 Pesan "wajib diisi" untuk nama, kategori, dan status tidak tertulis di SRS; jika dipakai,

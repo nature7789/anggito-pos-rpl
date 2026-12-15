@@ -25,21 +25,33 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
+            'nama' => fake()->name(),
+            // huruf kecil + angka, 8 karakter (SRS 6.1 a.1)
+            'username' => fake()->unique()->bothify('user####'),
+            // minimal 8 karakter berisi huruf, angka, dan karakter khusus (SRS 6.1 a.2)
+            'password' => static::$password ??= Hash::make('Rahasia#123'),
+            'role' => 'kasir',
             'remember_token' => Str::random(10),
         ];
     }
 
     /**
-     * Indicate that the model's email address should be unverified.
+     * Akun dengan role admin.
      */
-    public function unverified(): static
+    public function admin(): static
     {
         return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
+            'role' => 'admin',
+        ]);
+    }
+
+    /**
+     * Akun dengan role kasir.
+     */
+    public function kasir(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => 'kasir',
         ]);
     }
 }
