@@ -3,6 +3,8 @@
     Pasang sekali di halaman:  <x-modal />
     Buka dari tombol:          <x-button varian="danger" ikon="trash-2"
                                    x-on:click="$dispatch('buka-modal-hapus', { action: '{{ route('menu.destroy', $menu->id_menu) }}' })">Hapus</x-button>
+    Tombol pembuka harus berada di dalam elemen ber-x-data, karena Alpine hanya
+    memasang x-on:click di dalam wilayah x-data.
     Tombol "Hapus" di modal mengirim form DELETE ke alamat action tersebut.
 --}}
 @props([

@@ -264,8 +264,8 @@ password minimal 8 karakter berisi huruf, angka, dan karakter khusus.
 |---|---|---|
 | nama_menu | wajib, maks 50 karakter, unik | wajib: "Nama menu wajib diisi"; unik: "Nama menu sudah digunakan"; panjang: "Nama menu maksimal 50 karakter" |
 | id_kategori | wajib, ada di kategori_menu | "Kategori wajib dipilih" |
-| harga | wajib, bilangan bulat > 0 | "Harga harus berupa angka positif" |
-| gambar | wajib saat tambah, opsional saat ubah; jpg/jpeg/png; maks 2 MB | "Format gambar harus JPG/PNG maksimal 2 MB" |
+| harga | wajib, bilangan bulat > 0, maks 4.294.967.295 (batas kolom) | "Harga harus berupa angka positif" |
+| gambar | wajib saat tambah, opsional saat ubah; jpg/jpeg/png; maks 2 MB | kosong saat tambah: "Gambar wajib diunggah"; format/ukuran: "Format gambar harus JPG/PNG maksimal 2 MB" |
 | status | wajib, `Aktif` atau `Hidden` | "Status wajib dipilih" |
 | hapus | cek riwayat transaksi | "Menu tidak dapat dihapus karena masih ada di riwayat transaksi. Status menu diubah menjadi 'Hidden'." |
 

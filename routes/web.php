@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\MenuController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -24,4 +25,13 @@ Route::middleware('auth')->group(function () {
     Route::view('/kasir/dashboard', 'dashboard.kasir')
         ->middleware('role:kasir')
         ->name('kasir.dashboard');
+
+    // Mengelola Data Menu (SCP-003), khusus Admin
+    Route::prefix('admin')->middleware('role:admin')->group(function () {
+        // Parameter {id} agar sama dengan edit(id), update(request, id), destroy(id)
+        Route::resource('menu', MenuController::class)
+            ->except('show')
+            ->parameters(['menu' => 'id'])
+            ->whereNumber('id');
+    });
 });
