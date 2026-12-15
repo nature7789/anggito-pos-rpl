@@ -128,8 +128,9 @@ Dua kolom:
   "Street Coffee Tambak Boyo", dan bentuk dekoratif lingkaran/blob `sage` dan `cream`
   semi-transparan. Teks putih.
 - **Kanan (55%)**: latar `cream`, kartu putih di tengah (lebar 420px) berisi judul
-  "Masuk ke Spera POS", pilihan role berupa **segmented control** dua tombol
-  (Kasir / Admin-Pemilik, yang terpilih berwarna `primary`), input Username, input Password
+  "Masuk ke Spera POS", label "Role" dengan pilihan role berupa **segmented control** dua
+  tombol (Kasir / Admin/Pemilik, istilah SRS 4.1 a; yang terpilih berwarna `primary`, belum
+  ada yang terpilih saat halaman dibuka), input Username, input Password
   (dengan tombol tampil/sembunyi), tombol **Login** lebar penuh `primary`.
 - Pesan error tampil sebagai toast pojok kanan atas, dan input yang salah diberi garis `danger`.
 
@@ -173,8 +174,8 @@ kanan dengan total besar dan tombol **Bayar** `primary` besar. Menu habis: kartu
 ## 5. Ikon (Lucide)
 Dashboard `layout-dashboard`, Kelola Data Menu `coffee`, Logout `log-out`, Tambah `plus`,
 Ubah `pencil`, Hapus `trash-2`, Sukses `circle-check`, Error `circle-x`, Peringatan
-`triangle-alert`, Gambar kosong `image`, Tutup toast `x`. Ukuran 18–20px (ikon tutup
-toast 16px), stroke 1.75.
+`triangle-alert`, Gambar kosong `image`, Tutup toast `x`, Tampilkan password `eye`,
+Sembunyikan password `eye-off`. Ukuran 18–20px (ikon tutup toast 16px), stroke 1.75.
 
 ## 6. Interaksi dan Aksesibilitas
 - Semua tombol dan input punya focus ring yang terlihat.
