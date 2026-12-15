@@ -19,11 +19,12 @@ class MenuSeeder extends Seeder
                 'Aren Latte' => 19000,
                 'Vanilla Latte' => 19000,
                 'Pinky Latte' => 19000,
+                // Bomberry memakai Biji Kopi (resep dari pemilik), jadi masuk kategori Kopi
+                'Bomberry' => 20000,
             ],
             'Non-Kopi' => [
                 'Matcha Latte' => 20000,
                 'Red Velvet' => 18000,
-                'Bomberry' => 20000,
                 'Sp Pure' => 22000,
             ],
         ];

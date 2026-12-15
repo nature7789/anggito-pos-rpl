@@ -14,11 +14,13 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Urutan penting: menu membutuhkan kategori
+        // Urutan penting: menu membutuhkan kategori; resep membutuhkan menu dan bahan baku
         $this->call([
             UserSeeder::class,
             KategoriMenuSeeder::class,
             MenuSeeder::class,
+            BahanBakuSeeder::class,
+            ResepSeeder::class,
         ]);
     }
 }

@@ -137,11 +137,62 @@ menu 1–N resep, bahan_baku 1–N resep.
 | Akun admin | nama `Administrator`, username `admin`, password `Admin#123`, role admin |
 | Akun kasir | nama `Kasir 1`, username `kasir1`, password `Kasir#123`, role kasir |
 | Kategori | Kopi, Non-Kopi |
-| Menu Kopi | Americano 15.000; Aren Latte 19.000; Vanilla Latte 19.000; Pinky Latte 19.000 |
-| Menu Non-Kopi | Matcha Latte 20.000; Red Velvet 18.000; Bomberry 20.000; Sp Pure 22.000 |
+| Menu Kopi | Americano 15.000; Aren Latte 19.000; Vanilla Latte 19.000; Pinky Latte 19.000; Bomberry 20.000 |
+| Menu Non-Kopi | Matcha Latte 20.000; Red Velvet 18.000; Sp Pure 22.000 |
+
+Bomberry dipindah dari Non-Kopi ke Kopi pada Sprint 2 (2026-12-16), karena resepnya memakai
+Biji Kopi (data pemilik, lihat resep di bawah).
 
 Menu seeder tanpa gambar (kolom `gambar` null, tampilan memakai placeholder).
-Data bahan baku dan resep diisi pada Sprint 2 (menunggu data asli dari pemilik).
+
+#### Bahan baku dan resep (Sprint 2, `BahanBakuSeeder` dan `ResepSeeder`)
+**Sumber data:** data asli dari pemilik Spera (diterima 2026-12-16), kecuali stok awal
+Matcha Bubuk dan Bubuk Red Velvet yang masih perkiraan.
+
+**Aturan konversi:**
+- `harga_beli` = harga per satu satuan (per gram / ml / pcs) = harga kemasan ÷ isi kemasan,
+  dibulatkan ke rupiah terdekat (kolom `harga_beli` bilangan bulat).
+- Stok, stok minimum, dan takaran resep memakai satuan yang sama.
+- **Air tidak dimasukkan sebagai bahan baku.** Biaya galon dicatat sebagai pengeluaran
+  operasional (Sprint 3).
+- **Susu magic tidak dibuat sebagai bahan baku**, tetapi diuraikan ke bahan mentahnya.
+  1 adonan = Susu UHT 400 ml + Creamer 95 g + SKM 130 g + air panas 400 ml → 1 liter susu magic,
+  sehingga **1 ml susu magic = Susu UHT 0,4 ml + Creamer 0,095 g + SKM 0,13 g**
+  (air panas tidak dicatat). Takaran dibulatkan 2 angka desimal.
+
+**Bahan baku:**
+
+| nama_bahan | satuan | stok | stok_minimum | harga_beli | Sumber / konversi |
+|---|---|---|---|---|---|
+| Biji Kopi | gram | 10.000 | 1.000 | 150 | Rp 150.000 / kg |
+| Susu UHT | ml | 20.000 | 5.000 | 19 | 20 kotak 1 L, minimum 5 kotak; Rp 19.000 / L |
+| Creamer | gram | 6.000 | 2.000 | 70 | Rp 70.000 / kg |
+| SKM | gram | 5.450 | 2.180 | 17 | 10 pouch 545 g, minimum 4 pouch; Rp 9.000 / pouch = Rp 16,51 / g → 17 |
+| Cup 14 oz + Tutup Strawless | pcs | 1.000 | 200 | 770 | Rp 770.000 / 1.000 pcs |
+| Sirup Gula Aren | ml | 3.000 | 1.000 | 90 | 3 botol 1 L, minimum 1 botol; Rp 90.000 / L |
+| Sirup Vanilla | ml | 3.000 | 1.000 | 70 | Rp 70.000 / L |
+| Sirup Strawberry | ml | 3.000 | 1.000 | 90 | Rp 90.000 / L |
+| Sirup Lagoon | ml | 3.000 | 1.000 | 95 | Rp 95.000 / L |
+| Matcha Bubuk | gram | 1.000 | 250 | 145 | Rp 145.000 / kg; **stok perkiraan** |
+| Bubuk Red Velvet | gram | 1.000 | 250 | 65 | Rp 65.000 / kg; **stok perkiraan** |
+| Jeruk Nipis Soda | ml | 7.000 | 1.750 | 14 | 20 botol 350 ml, minimum 5 botol; Rp 5.000 / botol = Rp 14,29 / ml → 14 |
+
+**Resep** (jumlah_bahan; Cup = Cup 14 oz + Tutup Strawless):
+
+| Menu | Takaran | Susu magic |
+|---|---|---|
+| Americano | Biji Kopi 18 g, Cup 1 | — |
+| Aren Latte | Biji Kopi 18 g, Susu UHT 34 ml, Creamer 8,08 g, SKM 11,05 g, Sirup Gula Aren 17 ml, Cup 1 | 85 ml |
+| Vanilla Latte | Biji Kopi 18 g, Susu UHT 34 ml, Creamer 8,08 g, SKM 11,05 g, Sirup Vanilla 17 ml, Cup 1 | 85 ml |
+| Pinky Latte | Biji Kopi 18 g, Susu UHT 34 ml, Creamer 8,08 g, SKM 11,05 g, Sirup Strawberry 17 ml, Cup 1 | 85 ml |
+| Matcha Latte | Matcha Bubuk 35 g, Susu UHT 36 ml, Creamer 8,55 g, SKM 11,70 g, Cup 1 | 90 ml |
+| Red Velvet | Bubuk Red Velvet 35 g, Susu UHT 16 ml, Creamer 3,80 g, SKM 5,20 g, Cup 1 | 40 ml |
+| Bomberry | Biji Kopi 18 g, Jeruk Nipis Soda 60 ml, Sirup Strawberry 17 ml, Cup 1 | — |
+| Sp Pure | Sirup Strawberry 17 ml, Sirup Lagoon 17 ml, Jeruk Nipis Soda 60 ml, Cup 1 | — |
+
+Seeder memakai `updateOrCreate`, sehingga aman dijalankan ulang. Namun menjalankan ulang
+`BahanBakuSeeder` **mengembalikan stok ke nilai awal di atas**, jadi jangan dijalankan lagi
+setelah sistem dipakai untuk transaksi.
 
 ---
 
@@ -182,10 +233,35 @@ SRS 4.1 SCP-003 a–e, use case 4.3.3, keamanan 5.1.3 e.
 5. **Ubah status Hidden**: status dapat diubah melalui form Ubah. Menu Hidden tidak tampil di
    halaman POS (Sprint 2), tetapi tetap ada di daftar menu admin dan riwayat transaksi.
 
-### 4.3 SCP-004 Bahan Baku & Resep — Sprint 2 (JANGAN DIKERJAKAN DI SPRINT 1)
-SRS 4.1 SCP-004 a–f, use case 4.3.4. Daftar bahan + stok, tambah/ubah bahan, peringatan stok
-menipis (stok ≤ stok minimum), hapus bahan yang tidak dipakai resep, daftar menu tanpa resep,
-simpan/ubah/hapus resep.
+### 4.3 SCP-004 Bahan Baku & Resep — SPRINT 2 (selesai di S2-01)
+SRS 4.1 SCP-004 a–f, use case 4.3.4, sequence 4.6.4.
+
+1. **Daftar bahan baku** (`/admin/bahan-baku`): tabel Nama Bahan, Satuan, Stok, Stok Minimum,
+   Harga Beli ("Rp X / satuan"), aksi Ubah dan Hapus. Bahan dengan stok ≤ stok minimum
+   ditandai baris kuning dan badge "Menipis". Tombol "Mapping Resep" dan "Tambah Bahan Baku"
+   di kanan atas. Tanpa filter, pencarian, atau pagination.
+2. **Tambah/ubah bahan**: form berupa modal di halaman daftar (Nama Bahan, Satuan gram/ml/pcs,
+   Stok Awal / Stok, Stok Minimum, Harga Beli per satuan). Restock dilakukan lewat Ubah.
+   Simpan → "Data bahan baku berhasil disimpan"; jika stok ≤ stok minimum, ditambah toast
+   peringatan "Stok [Nama Bahan] menipis, segera belanja!". Satuan boleh diubah.
+3. **Hapus bahan**: konfirmasi "Yakin ingin menghapus bahan baku ini?". Jika bahan masih dipakai
+   resep menu mana pun (Aktif atau Hidden) → ditolak dengan pesan berisi nama menu (6.3);
+   jika tidak → "Bahan baku berhasil dihapus".
+4. **Mapping Resep** (`/admin/resep`): bagian "Menu Belum Memiliki Resep"
+   (`Menu::getMenuTanpaResep()`, menu Hidden ikut tampil dengan badge) dengan tombol
+   "Buat Resep", dan bagian "Resep Tersimpan" (bahan + takaran + satuan) dengan Ubah dan Hapus.
+5. **Simpan resep**: satu form per menu (`create(idMenu)`) berisi beberapa baris
+   bahan baku + takaran; baris ditambah/dihapus dengan Alpine, dikirim sekali lewat
+   "Simpan Resep". Disimpan dalam satu DB transaction → "Resep berhasil disimpan".
+6. **Ubah resep**: form yang sama terisi resep tersimpan (`update(request, id_menu)`):
+   takaran bahan lama diubah, bahan baru ditambah, bahan yang dibuang dihapus →
+   "Resep berhasil diupdate".
+7. **Hapus resep**: konfirmasi "Yakin ingin menghapus resep menu ini?" → semua baris resep
+   menu dihapus (`destroy(id_menu)`) → "Resep berhasil dihapus"; menu kembali ke daftar
+   tanpa resep.
+8. Dipakai di S2-02: menu tanpa resep tampil "Habis" di POS; stok berkurang
+   jumlah_bahan × jumlah item saat transaksi disimpan (divalidasi ulang di DB transaction);
+   catatan item tidak mengubah takaran; batal transaksi tidak mengembalikan stok.
 
 ### 4.4 SCP-002 Transaksi Penjualan — Sprint 2 (JANGAN DIKERJAKAN DI SPRINT 1)
 SRS 4.1 SCP-002 a–j, use case 4.3.2. Grid menu aktif, validasi stok berdasarkan resep + label
@@ -200,7 +276,7 @@ harian/mingguan/bulanan (Omzet − HPP − Biaya Operasional), ekspor PDF.
 
 ---
 
-## 5. Class Diagram (SRS 4.5.2.1 dan 4.5.2.3) — nama yang harus diikuti
+## 5. Class Diagram (SRS 4.5.2.1, 4.5.2.3, dan 4.5.2.4) — nama yang harus diikuti
 
 Ditulis persis seperti class diagram SRS. Tanda `+` public, `-` private.
 
@@ -233,7 +309,7 @@ Menu 1–0..* DetailTransaksi (tercatat dalam).
 
 ### 5.3 Catatan implementasi
 - Jadwal pembuatan: relasi Eloquent (S1-02); function User (S1-04); function Menu,
-  KategoriMenu, DetailTransaksi (S1-05); Menu::getMenuTanpaResep() (Sprint 2, butuh resep).
+  KategoriMenu, DetailTransaksi (S1-05); Menu::getMenuTanpaResep() (S2-01, butuh resep).
 - Relasi Eloquent `kategori()`, `menu()`, `detailTransaksi()` adalah wujud garis asosiasi
   di class diagram, bukan function tambahan.
 - Tipe float di class diagram diimplementasikan sebagai int (uang) dan decimal(10,2)
@@ -242,6 +318,30 @@ Menu 1–0..* DetailTransaksi (tercatat dalam).
   Jika itu yang dipakai, catat sebagai deviasi di PROGRESS.
 - Pengecekan role saat login tetap wajib (SCP-001 a, d) walaupun signature
   validasiKredensial(username, password) tidak memuat role; caranya ditentukan di rencana S1-04.
+
+### 5.4 Mengelola Data Bahan Baku & Resep (SRS 4.5.2.4)
+| Class | Stereotype / file | Atribut | Function |
+|---|---|---|---|
+| DaftarBahanBakuView | «view» `bahan-baku/index.blade.php` | daftarBahan: array | + tampilkanDaftar(), + tampilkanPeringatanMenipis(namaBahan), + tampilkanKonfirmasiHapus(), + tampilkanNotifikasi(pesan) |
+| FormBahanBakuView | «view» `bahan-baku/form.blade.php` (modal) | inputNama, inputSatuan, inputStokAwal, inputStokMinimum, inputHargaBeli | + tampilkanForm(), + tampilkanPesanError(pesan) |
+| MappingResepView | «view» `resep/index.blade.php` + `resep/form.blade.php` | pilihMenu: int, pilihBahan: int, inputTakaran: float | + tampilkanMenuTanpaResep(), + tampilkanFormResep(), + tampilkanPesanError(pesan) |
+| BahanBakuController | «controller» | — | + index(), + store(request), + update(request, id), + destroy(id), - validasiInput(request): bool, - cekStokMinimum(bahan): bool, - cekPenggunaanDiResep(id): bool |
+| ResepController | «controller» | — | + index(), + create(idMenu), + store(request), + update(request, id), + destroy(id), - validasiTakaran(takaran): bool |
+| BahanBaku | «model» tabel `bahan_baku` | id_bahan_baku, nama_bahan, satuan, stok, stok_minimum, harga_beli | + getAll(): array, + simpan(), + ubah(), + hapus(), + isStokMenipis(): bool |
+| Resep | «model» tabel `resep` | id_resep, id_menu, id_bahan_baku, jumlah_bahan | + simpan(), + ubah(), + hapus(), + getByMenu(idMenu), + getByBahan(idBahan) |
+| Menu | «model» tabel `menu` | (lihat 5.2) | + getMenuTanpaResep(): array |
+
+Relasi: ResepController «use» Menu (getMenuTanpaResep, cariById); BahanBakuController «use»
+Resep (getByBahan); Menu 1–0..* Resep (memiliki); BahanBaku 1–0..* Resep (menggunakan).
+
+Catatan implementasi (rincian di deviasi PROGRESS No 37–51):
+- BahanBakuController tidak punya `create()`/`edit()` karena form berupa modal.
+- Pada ResepController, `{id}` di `update` dan `destroy` adalah `id_menu`; `create(idMenu)`
+  dipakai untuk form buat dan form ubah; `store()` diteruskan ke `update()` jika menu
+  ternyata sudah punya resep.
+- Helper privat tambahan `validasiInputResep(request): bool` memeriksa semua baris dan
+  memanggil `validasiTakaran()` untuk setiap takaran.
+- Tipe kembalian array diimplementasikan sebagai Collection Eloquent.
 
 ---
 
@@ -273,6 +373,24 @@ Pesan sukses: "Menu berhasil ditambahkan", "Menu berhasil diupdate", "Menu berha
 Pesan "wajib diisi" untuk nama, kategori, dan status tidak tertulis di SRS; jika dipakai,
 catat sebagai deviasi kecil (penambahan pesan).
 
+### 6.3 Data Bahan Baku & Resep (SRS 6.1 d, 6.2 d)
+| Input | Aturan | Pesan jika gagal |
+|---|---|---|
+| nama_bahan | wajib, maks 50 karakter, unik | wajib: "Nama bahan wajib diisi"; unik: "Nama bahan sudah digunakan"; panjang: "Nama bahan maksimal 50 karakter" |
+| satuan | wajib, `gram`, `ml`, atau `pcs` | "Satuan wajib dipilih" |
+| stok, stok_minimum | wajib, angka ≥ 0, maks 2 desimal, maks 99.999.999,99 (batas decimal(10,2)) | "Stok harus berupa angka positif" |
+| harga_beli | wajib, bilangan bulat > 0 per satuan, maks 4.294.967.295 (batas kolom) | "Harga beli harus berupa angka positif" |
+| hapus bahan | tidak dipakai di resep menu mana pun (Aktif atau Hidden) | "Bahan baku tidak dapat dihapus karena masih digunakan pada resep [nama menu, dipisah koma]. Hapus resep terlebih dahulu." |
+| resep (baris) | minimal satu baris | "Resep minimal berisi satu bahan baku" |
+| id_bahan_baku | wajib, ada di tabel bahan_baku | "Bahan baku tidak ditemukan" |
+| id_bahan_baku | tidak boleh dobel dalam satu resep | "Bahan baku sudah ada di resep menu ini" |
+| jumlah_bahan (takaran) | wajib, angka > 0, maks 2 desimal, maks 99.999.999,99 | "Takaran harus berupa angka positif" |
+
+Pesan sukses: "Data bahan baku berhasil disimpan", "Bahan baku berhasil dihapus",
+"Resep berhasil disimpan", "Resep berhasil diupdate", "Resep berhasil dihapus".
+Peringatan: "Stok [Nama Bahan] menipis, segera belanja!" (stok ≤ stok minimum, setelah simpan).
+Konfirmasi hapus: "Yakin ingin menghapus bahan baku ini?", "Yakin ingin menghapus resep menu ini?".
+
 ---
 
 ## 7. Kebutuhan Non-Fungsional yang Berlaku di Sprint 1
@@ -287,7 +405,7 @@ catat sebagai deviasi kecil (penambahan pesan).
 
 | No | Pertanyaan | Sprint |
 |---|---|---|
-| 1 | Data asli bahan baku, satuan, harga beli, dan takaran resep setiap menu | 2 |
+| 1 | Data asli bahan baku, satuan, harga beli, dan takaran resep setiap menu — **Terjawab (2026-12-16):** data asli dari pemilik, dipakai di `BahanBakuSeeder` dan `ResepSeeder` (3.11) | 2 |
 | 2 | ERD transaksi tidak punya kolom uang diterima; struk menampilkan kembalian dari data session setelah simpan, atau kolom ditambah (SRS disesuaikan)? | 2 |
-| 3 | Cara menghitung HPP: harga_beli dianggap per satuan (per gram/ml/pcs)? | 3 |
+| 3 | Cara menghitung HPP: harga_beli dianggap per satuan (per gram/ml/pcs)? — **Terjawab (2026-12-16):** ya, harga_beli per satuan dan satuan stok = satuan takaran; HPP = Σ jumlah_bahan × harga_beli. Cara pembulatan HPP ditentukan di Sprint 3 | 3 |
 | 4 | Menu "Cookies" (makanan) tidak masuk kategori Kopi/Non-Kopi, belum dimasukkan ke seeder | — |
