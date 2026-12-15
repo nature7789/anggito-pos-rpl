@@ -84,13 +84,13 @@ class LayoutKomponenTest extends TestCase
 
     public function test_layout_tidak_error_dan_tidak_ada_tautan_jika_route_belum_ada(): void
     {
+        // Tanpa route dummy: route menu.index belum ada sampai S1-05
         $this->daftarkanRouteUji(denganRouteSidebar: false);
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get('/uji-layout')
             ->assertOk()
-            ->assertDontSee('Kelola Data Menu')
-            ->assertDontSee('Logout');
+            ->assertDontSee('Kelola Data Menu');
     }
 
     // ---------- Halaman 403 ----------

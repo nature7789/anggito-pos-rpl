@@ -2,6 +2,7 @@
     Input teks (DESIGN 4). Nilai lama (old) dan pesan error validasi diisi otomatis.
     Pemakaian: <x-input label="Nama Menu" name="nama_menu" :value="$menu->nama_menu ?? null" />
                <x-input label="Harga" name="harga" type="number" prefix="Rp" />
+               <x-input ...><x-slot:akhiran> tombol </x-slot:akhiran></x-input>
 --}}
 @props([
     'label' => null,
@@ -37,6 +38,11 @@
         <input id="{{ $id }}" name="{{ $name }}" type="{{ $type }}" value="{{ $nilai }}"
             @if ($pesanError) aria-invalid="true" aria-describedby="{{ $id }}-error" @endif
             {{ $attributes->merge(['class' => 'h-full w-full min-w-0 rounded-xl bg-transparent px-3.5 text-sm text-ink outline-none placeholder:text-muted/70']) }}>
+
+        {{-- Slot opsional di ujung kanan, mis. tombol tampil/sembunyi password --}}
+        @isset($akhiran)
+            {{ $akhiran }}
+        @endisset
     </div>
 
     @if ($pesanError)

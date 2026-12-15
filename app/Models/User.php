@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
 
 #[Fillable(['nama', 'username', 'password', 'role'])]
 #[Hidden(['password', 'remember_token'])]
@@ -31,5 +32,27 @@ class User extends Authenticatable
             // Password otomatis di-hash bcrypt saat disimpan
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Mencari akun berdasarkan username (class diagram 4.5.2.1).
+     * Mengembalikan null jika username tidak terdaftar.
+     */
+    public static function cariByUsername(string $username): ?User
+    {
+        return static::where('username', $username)->first();
+    }
+
+    /**
+     * Mencocokkan password yang diketik dengan hash bcrypt di database.
+     */
+    public function verifikasiPassword(string $password): bool
+    {
+        return Hash::check($password, $this->password);
+    }
+
+    public function getRole(): string
+    {
+        return $this->role;
     }
 }

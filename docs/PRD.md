@@ -251,7 +251,7 @@ Menu 1–0..* DetailTransaksi (tercatat dalam).
 | Input | Aturan | Pesan jika gagal |
 |---|---|---|
 | username, password | wajib diisi | "Username dan password wajib diisi" |
-| role | wajib, `kasir` atau `admin` | "Username dan password wajib diisi" (form tidak lengkap) |
+| role | wajib, `kasir` atau `admin` | "Role wajib dipilih" |
 | kecocokan akun + role | harus cocok | "Username atau password salah" |
 | percobaan gagal | maks 3 kali, blokir 5 menit | "Akun diblokir sementara, coba lagi dalam 5 menit" |
 | session + role | wajib login, role sesuai | redirect login / halaman 403 |

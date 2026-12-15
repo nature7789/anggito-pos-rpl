@@ -16,7 +16,7 @@ Status: `Belum` · `Dikerjakan` · `Selesai`
 | S1-01 | Setup project: Laravel 13, koneksi `db_pos_rpl`, Tailwind v4, Alpine.js, font, Lucide, repo GitHub `anggito-pos-rpl` | 3.3, batasan 2.5 b–c | sprint1-setup | Selesai | 2026-12-16 |
 | S1-02 | Implementasi database: migration 9 tabel sesuai ERD, model + relasi, seeder akun, kategori, menu, `storage:link` | 4.5.1 ERD, 6.1 | sprint1-database | Selesai | 2026-12-16 |
 | S1-03 | Layout dan komponen UI: layout app (sidebar + topbar), komponen button, card, badge, input, toast, modal, halaman 403 | 3.1, 5.1.1 | sprint1-layout | Selesai | 2026-12-16 |
-| S1-04 | Autentikasi: login dengan role, blokir 3x/5 menit, logout, middleware role, Dashboard Admin dan Kasir | 4.1 SCP-001 a–e, 4.3.1, 5.1.3 a–d, 6.1 a, 6.2 a | sprint1-auth | Belum | |
+| S1-04 | Autentikasi: login dengan role, blokir 3x/5 menit, logout, middleware role, Dashboard Admin dan Kasir | 4.1 SCP-001 a–e, 4.3.1, 5.1.3 a–d, 6.1 a, 6.2 a | sprint1-auth | Selesai | 2026-12-16 |
 | S1-05 | Kelola Data Menu: daftar, tambah (upload gambar), ubah, hapus + cek riwayat transaksi, status Hidden | 4.1 SCP-003 a–e, 4.3.3, 5.1.3 e, 6.1 c, 6.2 c | sprint1-menu | Belum | |
 | S1-06 | Pengujian: feature test autentikasi dan menu (white box) + daftar skenario black box | Pertemuan 14 | sprint1-testing | Belum | |
 
@@ -26,6 +26,7 @@ Status: `Belum` · `Dikerjakan` · `Selesai`
 | 2026-12-16 | `php artisan test` | S1-01: 2 test, 2 assertions, lulus |
 | 2026-12-16 | `php artisan test` | S1-02: 7 test, 19 assertions, lulus |
 | 2026-12-16 | `php artisan test` | S1-03: 21 test, 77 assertions, lulus |
+| 2026-12-16 | `php artisan test` | S1-04: 50 test, 181 assertions, lulus |
 
 ### Skenario black box Sprint 1 (diisi saat S1-06)
 | No | Skenario | Hasil yang diharapkan | Status |
@@ -53,6 +54,16 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 14 | Ikon (DESIGN 5) | Daftar 10 ikon | Ditambah ikon `x` untuk tutup toast | Toast wajib bisa ditutup manual (DESIGN 4) | Catatan desain, DESIGN disesuaikan |
 | 15 | Badge Hidden (DESIGN 4) | "abu" | Latar `hidden` 20% dengan teks `ink` | Kontras teks memenuhi WCAG AA | Catatan desain, DESIGN disesuaikan |
 | 16 | Layout dan komponen UI | Tidak ada di class diagram | `layouts/app`, `layouts/guest`, 8 komponen Blade termasuk `sidebar-link` | Hanya pendukung tampilan; view class diagram dibuat di S1-04/S1-05 | Catatan |
+| 17 | Pesan role kosong (SRS 6.2 a.1, PRD 6.1) | Hanya ada "Username dan password wajib diisi"; PRD memakainya juga untuk role | "Role wajib dipilih" | Supaya pengguna tidak bingung (keputusan Ridho) | Penambahan pesan; PRD 6.1 disesuaikan |
+| 18 | Middleware CekRole | Tidak ada di class diagram | `app/Http/Middleware/CekRole` (alias `role`) | Mekanisme Laravel untuk 5.1.3 b | Catatan |
+| 19 | Detail blokir login (lanjutan No 4) | Sequence 4.6.1: `setBlokir(5 menit)` di User | RateLimiter dua kunci: `login-gagal:{username}` (hitungan berturut-turut) dan `login-blokir:{username}` (300 detik sejak kegagalan ke-3) | RateLimiter bawaan menghitung durasi dari kegagalan pertama | Catatan teknis |
+| 20 | `validasiKredensial(username, password)` | Role tidak termasuk parameter | Role dicek di `login()` lewat `getRole()` | Mengikuti signature class diagram dan urutan sequence 4.6.1 | Catatan |
+| 21 | Route dashboard | Tidak ada controller dashboard di class diagram | `Route::view` langsung ke view dashboard | Di Sprint 3 diambil alih `LaporanController::dashboard()` | Catatan |
+| 22 | Admin membuka /kasir/dashboard | Tidak diatur | 403 | Tiap role punya dashboard sendiri; akses Admin ke POS diatur di Sprint 2 | Catatan |
+| 23 | Label role (DESIGN 3.2) | "Admin-Pemilik" | "Admin/Pemilik" + label "Role" | SRS 4.1 a, use case 4.3.1; aksesibilitas | DESIGN disesuaikan |
+| 24 | Ikon (DESIGN 5) | — | + `eye`, `eye-off` | Tombol tampil/sembunyi password (DESIGN 3.2) | DESIGN disesuaikan |
+| 25 | Komponen `x-input` | — | Slot opsional `akhiran` | Tombol password berada di dalam kotak input | Catatan desain |
+| 26 | Username huruf besar | Username huruf kecil (6.1 a.1) | Di MySQL `ADMIN` tetap cocok dengan `admin`; blokir tetap per username huruf kecil | Collation MySQL tidak membedakan huruf besar/kecil | Catatan, dibahas di Review Sprint |
 
 ### Daftar screenshot untuk laporan RPL
 - [ ] Struktur folder project dan `.env` (tanpa password)
@@ -60,11 +71,12 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 - [ ] Struktur tabel users, kategori_menu, menu (phpMyAdmin)
 - [ ] Isi tabel users, kategori_menu, menu setelah `db:seed` (password berbentuk hash)
 - [ ] Layout app (sidebar + topbar) tampilan desktop dan tablet (diambil saat S1-04)
-- [ ] Halaman login (normal, salah password, terblokir)
+- [ ] Halaman login (normal, role kosong, salah password, terblokir)
 - [ ] Dashboard Admin dan Dashboard Kasir
 - [ ] Halaman 403 saat Kasir membuka Kelola Menu
 - [ ] Daftar menu, form tambah, form ubah, validasi error, modal hapus, toast sukses, toast tolak hapus
 - [ ] Coding AuthController, middleware role, MenuController, model Menu
+- [ ] Hasil `php artisan route:list` (route dan middleware)
 - [ ] Hasil `php artisan test`
 - [ ] Pull Request di GitHub (diajukan Ridho, di-review dan merge Gagah)
 

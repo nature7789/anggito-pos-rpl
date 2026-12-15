@@ -12,13 +12,15 @@ import {
     TriangleAlert,
     Image,
     X,
+    Eye,
+    EyeOff,
 } from 'lucide';
 
 // Alpine.js untuk interaksi kecil (toast, modal, tampil/sembunyi password)
 window.Alpine = Alpine;
 Alpine.start();
 
-// Hanya ikon yang dipakai di DESIGN.md bagian 5 (+ ikon X untuk tutup toast) yang dimuat,
+// Hanya ikon yang dipakai di DESIGN.md bagian 5 yang dimuat,
 // agar ukuran file kecil. Pemakaian di Blade: <i data-lucide="coffee"></i>
 createIcons({
     icons: {
@@ -33,6 +35,8 @@ createIcons({
         TriangleAlert,
         Image,
         X,
+        Eye,
+        EyeOff,
     },
     attrs: {
         'stroke-width': 1.75,
