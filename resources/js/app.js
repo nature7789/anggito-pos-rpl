@@ -14,6 +14,8 @@ import {
     X,
     Eye,
     EyeOff,
+    Package,
+    BookOpen,
 } from 'lucide';
 
 // Alpine.js untuk interaksi kecil (toast, modal, tampil/sembunyi password)
@@ -37,6 +39,8 @@ createIcons({
         X,
         Eye,
         EyeOff,
+        Package,
+        BookOpen,
     },
     attrs: {
         'stroke-width': 1.75,

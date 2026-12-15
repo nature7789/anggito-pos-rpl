@@ -10,8 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Model Menu, sesuai class diagram SRS 4.5.2.3.
- * getMenuTanpaResep() dibuat di Sprint 2 (membutuhkan data resep).
+ * Model Menu, sesuai class diagram SRS 4.5.2.3 (getMenuTanpaResep() juga di 4.5.2.4).
  */
 #[Fillable(['id_kategori', 'nama_menu', 'harga', 'gambar', 'status'])]
 class Menu extends Model
@@ -39,6 +38,12 @@ class Menu extends Model
         return $this->hasMany(DetailTransaksi::class, 'id_menu', 'id_menu');
     }
 
+    // Relasi "memiliki": menu memiliki banyak baris resep (satu baris per bahan baku)
+    public function resep(): HasMany
+    {
+        return $this->hasMany(Resep::class, 'id_menu', 'id_menu');
+    }
+
     /**
      * Semua menu (Aktif dan Hidden) beserta kategorinya, untuk daftar menu Admin.
      */
@@ -53,6 +58,14 @@ class Menu extends Model
     public static function getMenuAktif(): Collection
     {
         return static::with('kategori')->where('status', 'Aktif')->orderBy('nama_menu')->get();
+    }
+
+    /**
+     * Menu (Aktif dan Hidden) yang belum memiliki resep, untuk halaman Mapping Resep.
+     */
+    public static function getMenuTanpaResep(): Collection
+    {
+        return static::with('kategori')->whereDoesntHave('resep')->orderBy('nama_menu')->get();
     }
 
     /**

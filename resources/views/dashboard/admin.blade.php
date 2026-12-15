@@ -14,17 +14,27 @@
             <x-badge varian="info" class="mt-3">Admin/Pemilik</x-badge>
         </x-card>
 
-        @if (Route::has('menu.index'))
+        @php
+            // Tautan cepat: hanya fitur yang route-nya sudah ada
+            $tautanCepat = collect([
+                ['route' => 'menu.index', 'ikon' => 'coffee', 'teks' => 'Kelola Data Menu'],
+                ['route' => 'bahan-baku.index', 'ikon' => 'package', 'teks' => 'Kelola Data Bahan Baku & Resep'],
+            ])->filter(fn ($tautan) => Route::has($tautan['route']));
+        @endphp
+
+        @if ($tautanCepat->isNotEmpty())
             <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-                <a href="{{ route('menu.index') }}"
-                    class="group rounded-card focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30">
-                    <x-card class="flex items-center gap-4 transition group-hover:bg-primary-soft/40">
-                        <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                            <i data-lucide="coffee" class="size-6"></i>
-                        </span>
-                        <span class="text-base font-semibold text-ink">Kelola Data Menu</span>
-                    </x-card>
-                </a>
+                @foreach ($tautanCepat as $tautan)
+                    <a href="{{ route($tautan['route']) }}"
+                        class="group rounded-card focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30">
+                        <x-card class="flex items-center gap-4 transition group-hover:bg-primary-soft/40">
+                            <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                                <i data-lucide="{{ $tautan['ikon'] }}" class="size-6"></i>
+                            </span>
+                            <span class="text-base font-semibold text-ink">{{ $tautan['teks'] }}</span>
+                        </x-card>
+                    </a>
+                @endforeach
             </div>
         @endif
     </div>

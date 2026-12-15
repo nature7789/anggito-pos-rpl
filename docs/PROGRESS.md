@@ -3,7 +3,7 @@
 Dokumen pelacakan pengerjaan. Diperbarui setelah setiap tugas selesai dan disetujui Ridho.
 Isi dokumen ini menjadi bahan laporan RPL: Sprint Planning, Implementasi Sprint, dan Review Sprint.
 
-**Sprint aktif: SPRINT 1 — Autentikasi Sistem (SCP-001) dan Mengelola Data Menu (SCP-003)**
+**Sprint aktif: SPRINT 2 — Mengelola Data Bahan Baku & Resep (SCP-004) dan Mengelola Transaksi Penjualan (SCP-002)**
 
 Status: `Belum` · `Dikerjakan` · `Selesai`
 
@@ -79,6 +79,21 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 34 | Status di form Tambah Menu | Tidak diatur | "Aktif" terpilih saat form dibuka | Sesuai default kolom status di ERD/PRD 3.3 | Catatan; DESIGN 3.5 disesuaikan |
 | 35 | Istilah form | Use case 4.3.3: "Edit Menu" | Judul "Ubah Menu"; tombol aksi "Ubah" | Mengikuti PRD 4.2 dan istilah aksi di daftar | Catatan istilah |
 | 36 | Temuan uji manual: tombol Hapus di Daftar Menu (SRS 5.1.1 b, sequence 4.6.3) | Klik Hapus menampilkan konfirmasi "Yakin ingin menghapus menu ini?" | Bug: modal tidak muncul di semua baris, karena tombol berada di luar elemen ber-`x-data` sehingga Alpine tidak memasang `x-on:click` | Ditemukan Ridho saat uji di browser. Test lama hanya mengecek teks HTML, bukan struktur scope Alpine | Diperbaiki dengan `x-data` pada pembungkus halaman `menu/index`. Ditambah test DOM yang memeriksa tombol ada di dalam `x-data`, `data-action` ke `menu.destroy`, event modal, dan form POST + `_token` + `_method=DELETE`. Audit seluruh view: tidak ada direktif Alpine lain di luar `x-data`. Bukan deviasi SRS |
+| 37 | FormBahanBakuView (class diagram 4.5.2.4) | View form terpisah | (S2-01) Form tambah/ubah berupa modal di halaman daftar bahan baku; BahanBakuController tanpa `create()`/`edit()` | Class diagram BahanBakuController memang hanya punya index, store, update, destroy; form pendek cukup sebagai modal (keputusan Ridho) | Catatan |
+| 38 | Pesan validasi bahan baku (SRS 6.2 d) | Hanya "Stok harus berupa angka positif" | + "Nama bahan wajib diisi", "Nama bahan sudah digunakan", "Nama bahan maksimal 50 karakter", "Satuan wajib dipilih", "Harga beli harus berupa angka positif" | Setiap input butuh pesan yang jelas (keputusan Ridho) | Penambahan pesan; PRD 6.3 disesuaikan |
+| 39 | Cek hapus bahan baku (use case 4.3.4) | Ditolak jika bahan dipakai resep menu | Memeriksa resep semua menu, Aktif maupun Hidden | Menu Hidden masih bisa diaktifkan lagi dan resepnya tetap dibutuhkan | Catatan |
+| 40 | Pesan hapus bahan ditolak | Ada dua versi kalimat (use case dan notifikasi sequence) | Versi use case: "Bahan baku tidak dapat dihapus karena masih digunakan pada resep [nama menu]. Hapus resep terlebih dahulu.", nama menu urut abjad dan digabung koma, tampil sebagai toast kuning (warning) | Keputusan Ridho; penghapusan ditolak, bukan error sistem | Catatan |
+| 41 | Teks konfirmasi hapus | Tidak diatur untuk bahan baku dan resep | "Yakin ingin menghapus bahan baku ini?" dan "Yakin ingin menghapus resep menu ini?" (judul modal "Hapus Bahan Baku" / "Hapus Resep") | Mengikuti pola konfirmasi menu (SRS 5.1.1 b) | Catatan |
+| 42 | Parameter ResepController (class diagram 4.5.2.4) | `create(idMenu)`, `update(request, id)`, `destroy(id)` | `{id}` pada update/destroy = `id_menu`; `create(idMenu)` dipakai untuk form buat dan form ubah; `store()` diteruskan ke `update()` jika menu ternyata sudah punya resep | Satu resep = seluruh baris milik satu menu, sehingga ubah/hapus dilakukan per menu; mencegah baris ganda jika form dikirim dua kali | Catatan |
+| 43 | Validasi resep | `- validasiTakaran(takaran): bool` | Tetap ada, dipanggil di dalam helper privat tambahan `validasiInputResep(request): bool` yang juga memeriksa bahan baku dan jumlah baris | Satu form berisi banyak baris bahan | Catatan (function tambahan) |
+| 44 | Pesan resep (SRS 6.2 d) | "Resep berhasil disimpan", "Takaran harus berupa angka positif", "Bahan baku tidak ditemukan" | + "Bahan baku sudah ada di resep menu ini", "Resep minimal berisi satu bahan baku", "Resep berhasil diupdate", "Resep berhasil dihapus" | Kasus yang muncul dari form banyak baris dan aksi ubah/hapus (keputusan Ridho) | Penambahan pesan; PRD 6.3 disesuaikan |
+| 45 | MappingResepView | `tampilkanMenuTanpaResep()`, `tampilkanFormResep()` | Halaman dua bagian: "Menu Belum Memiliki Resep" (tombol Buat Resep) dan "Resep Tersimpan" (Ubah/Hapus); menu Hidden ikut tampil dengan badge status | Admin perlu melihat dan mengubah resep yang sudah ada (keputusan Ridho) | Catatan |
+| 46 | Tipe data SCP-004 (lanjutan No 2 dan No 30) | array / float | `getAll()`, `getByMenu()`, `getByBahan()`, `getMenuTanpaResep()` mengembalikan Collection; stok, stok_minimum, jumlah_bahan `decimal(10,2)`; harga_beli `int unsigned` | Sama dengan alasan No 2 dan No 30 | Catatan |
+| 47 | Data awal bahan baku dan resep | Tidak diatur | Data asli pemilik: 12 bahan dan 38 baris resep untuk 8 menu (stok Matcha Bubuk dan Bubuk Red Velvet masih perkiraan); air tidak dicatat; susu magic diuraikan menjadi UHT, Creamer, SKM; Bomberry pindah ke kategori Kopi | Data nyata untuk validasi stok (S2-02) dan HPP (Sprint 3); rincian di PRD 3.11 | PRD 3.11 disesuaikan |
+| 48 | Navigasi SCP-004 (SRS 5.1.1 d) | Menu Kelola Data Bahan Baku & Resep | Satu item sidebar "Kelola Data Bahan Baku & Resep" (ikon `package`), tombol "Mapping Resep" (ikon `book-open`) di halaman bahan baku, dan kartu tautan cepat di dashboard Admin | Dua halaman berada dalam satu fitur (keputusan Ridho) | DESIGN disesuaikan |
+| 49 | Sequence 4.6.4 | Alt "Tambah / edit bahan baku" memanggil `store(request)`; alur resep hanya simpan resep (`store`) dengan `validasiTakaran(takaran)` langsung; ubah dan hapus resep tidak digambarkan | Ubah bahan baku memakai `update(request, id)`; ubah dan hapus resep memakai `update(request, id)` dan `destroy(id)`; `validasiTakaran()` dipanggil lewat `validasiInputResep()` (No 43). Langkah lain (index → getAll, simpan → cekStokMinimum → isStokMenipis → peringatan menipis, index → getMenuTanpaResep, create(idMenu), destroy → cekPenggunaanDiResep → getByBahan → hapus) sesuai diagram | `update` dan `destroy` ResepController ada di class diagram 4.5.2.4 dan SCP-004 meminta ubah/hapus resep | Sequence 4.6.4 dilengkapi saat revisi SRS |
+| 50 | Ubah satuan bahan baku | Tidak diatur | Satuan boleh diubah walaupun bahan sudah dipakai di resep; tidak ada aturan tambahan | Keputusan Ridho; admin bertanggung jawab menyesuaikan takaran | Catatan |
+| 51 | Peringatan stok menipis (use case 4.3.4) | Peringatan saat stok ≤ stok minimum | Toast kuning "Stok [Nama Bahan] menipis, segera belanja!" hanya setelah simpan; di daftar ditandai baris kuning dan badge "Menipis" | Toast tidak muncul berulang setiap halaman dibuka, tetapi status tetap terlihat di daftar | Catatan |
 
 ### Daftar screenshot untuk laporan RPL
 - [ ] Struktur folder project dan `.env` (tanpa password)
@@ -103,8 +118,44 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 
 ---
 
-## Sprint 2 (belum aktif)
-SCP-004 Bahan Baku & Resep, lalu SCP-002 Transaksi Penjualan. Menunggu data bahan baku dan resep.
+## Sprint 2
+
+| ID | Tugas | Acuan SRS | Branch | Status | Tanggal selesai |
+|---|---|---|---|---|---|
+| S2-01 | Kelola Data Bahan Baku & Resep: daftar bahan + stok, tambah/ubah, peringatan stok menipis, hapus dengan cek resep, daftar menu tanpa resep, simpan/ubah/hapus resep, data awal bahan baku dan resep | 4.1 SCP-004 a–f, 4.3.4, 4.4.4, 4.5.2.4, 4.6.4, 5.1.1 d, 6.1 d, 6.2 d | sprint2-bahan-baku | Selesai | 2026-12-16 |
+| S2-02 | Transaksi Penjualan: grid menu aktif, validasi stok + label "Habis", keranjang + catatan, total otomatis, bayar Tunai/QRIS, batal, simpan transaksi + kurangi stok otomatis, struk digital | 4.1 SCP-002 a–j, 4.3.2, 4.4.2, 4.5.2.2, 4.6.2, 5.1.1 b/e/f, 5.1.2.1 c/h, 6.1 b, 6.2 b | sprint2-transaksi | Belum | |
+| S2-03 | Pengujian Sprint 2: feature test (white box + basis path) dan skenario black box SCP-004 dan SCP-002, termasuk uji manual Sprint 1 yang tertunda | Pertemuan 14 | sprint2-testing | Belum | |
+
+### Hasil test
+| Tanggal | Perintah | Hasil |
+|---|---|---|
+| 2026-12-16 | `php artisan test` | S2-01: 190 test, 788 assertions, lulus (+92 test dari Sprint 1: bahan baku, model bahan baku, resep, model resep, seeder); `npm run build` berhasil |
+
+### File S2-01
+`BahanBakuController`, `ResepController`, model `BahanBaku` dan `Resep` (baru), `Menu` (relasi `resep()` dan `getMenuTanpaResep()`),
+`BahanBakuSeeder`, `ResepSeeder`, `DatabaseSeeder`, `MenuSeeder` (Bomberry ke Kopi), view `bahan-baku/index`, `bahan-baku/form`,
+`resep/index`, `resep/form`, sidebar `layouts/app`, dashboard admin, `resources/js/app.js` (ikon `package`, `book-open`), `routes/web.php`,
+test `BahanBakuTest`, `BahanBakuModelTest`, `ResepTest`, `ResepModelTest`, `DatabaseSeederTest`. Deviasi: No 37–51.
+
+### Daftar screenshot Sprint 2
+- [ ] Daftar bahan baku dengan baris kuning dan badge "Menipis"
+- [ ] Modal tambah bahan baku: kosong, error validasi, dan mode ubah terisi
+- [ ] Toast "Data bahan baku berhasil disimpan" dan toast peringatan "Stok [Nama Bahan] menipis, segera belanja!"
+- [ ] Modal "Hapus Bahan Baku" dan toast hapus ditolak berisi nama menu
+- [ ] Halaman Mapping Resep (Menu Belum Memiliki Resep dan Resep Tersimpan)
+- [ ] Form Buat Resep dengan beberapa baris bahan
+- [ ] Error takaran di baris yang salah
+- [ ] Form Ubah Resep terisi resep tersimpan
+- [ ] Modal "Hapus Resep" dan toast "Resep berhasil dihapus"
+- [ ] Isi tabel `bahan_baku` dan `resep` di phpMyAdmin setelah seeder
+- [ ] Coding BahanBakuController, ResepController, model BahanBaku dan Resep
+- [ ] Hasil `php artisan route:list` dan `php artisan test`
+
+### Skenario black box Sprint 2 (rincian di `docs/PENGUJIAN.md`, diisi saat S2-03)
+| No | Skenario | Hasil yang diharapkan | Status |
+|---|---|---|---|
+
+Catatan deviasi Sprint 2 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No 37).
 
 ## Sprint 3 (belum aktif)
 SCP-005 Laporan & Keuangan.
