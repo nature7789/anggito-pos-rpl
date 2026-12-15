@@ -18,7 +18,7 @@ Status: `Belum` · `Dikerjakan` · `Selesai`
 | S1-03 | Layout dan komponen UI: layout app (sidebar + topbar), komponen button, card, badge, input, toast, modal, halaman 403 | 3.1, 5.1.1 | sprint1-layout | Selesai | 2026-12-16 |
 | S1-04 | Autentikasi: login dengan role, blokir 3x/5 menit, logout, middleware role, Dashboard Admin dan Kasir | 4.1 SCP-001 a–e, 4.3.1, 5.1.3 a–d, 6.1 a, 6.2 a | sprint1-auth | Selesai | 2026-12-16 |
 | S1-05 | Kelola Data Menu: daftar, tambah (upload gambar), ubah, hapus + cek riwayat transaksi, status Hidden | 4.1 SCP-003 a–e, 4.3.3, 5.1.3 e, 6.1 c, 6.2 c | sprint1-menu | Selesai | 2026-12-16 |
-| S1-06 | Pengujian: feature test autentikasi dan menu (white box) + daftar skenario black box | Pertemuan 14 | sprint1-testing | Belum | |
+| S1-06 | Pengujian: feature test autentikasi dan menu (white box) + daftar skenario black box | Pertemuan 14 | sprint1-testing | Selesai (otomatis); uji manual menyusul | 2026-12-16 |
 
 ### Hasil test
 | Tanggal | Perintah | Hasil |
@@ -28,11 +28,15 @@ Status: `Belum` · `Dikerjakan` · `Selesai`
 | 2026-12-16 | `php artisan test` | S1-03: 21 test, 77 assertions, lulus |
 | 2026-12-16 | `php artisan test` | S1-04: 50 test, 181 assertions, lulus |
 | 2026-12-16 | `php artisan test` | S1-05: 96 test, 384 assertions, lulus (sebelum perbaikan bug tombol Hapus: 96 test, 1 gagal) |
+| 2026-12-16 | `php artisan test` | S1-06: 98 test, 394 assertions, lulus (+2 test: session dibuat ulang setelah login, nama menu HTML ter-escape) |
 
-### Skenario black box Sprint 1 (diisi saat S1-06)
+### Skenario black box Sprint 1 (rincian di `docs/PENGUJIAN.md`)
 | No | Skenario | Hasil yang diharapkan | Status |
 |---|---|---|---|
-| | | | |
+| 1 | SCP-001 Login: BB-L01–L20 (20 skenario) | Sesuai SRS 6.1 a / 6.2 a (rincian di `docs/PENGUJIAN.md` 2.1) | 18 lulus otomatis; 18 menunggu uji manual (2 di antaranya manual saja) |
+| 2 | SCP-003 Kelola Data Menu: BB-M01–M24 (24 skenario) | Sesuai SRS 6.1 c / 6.2 c (rincian di `docs/PENGUJIAN.md` 2.2) | 23 lulus otomatis; 21 menunggu uji manual (1 di antaranya manual saja) |
+| 3 | Non-fungsional: BB-N01–N03 (3 skenario) | PRD 7 (rincian di `docs/PENGUJIAN.md` 2.3) | 1 lulus otomatis; 3 menunggu uji manual |
+| 4 | White box basis path: `login()` V(G)=6, `destroy()` V(G)=3 | Semua jalur independen teruji (`docs/PENGUJIAN.md` 1.2) | 9/9 jalur lulus |
 
 ### Catatan deviasi (beda dengan SRS / class diagram / ERD)
 Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
@@ -93,6 +97,8 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 - [ ] Coding AuthController, middleware role, MenuController, model Menu
 - [ ] Hasil `php artisan route:list` (route dan middleware)
 - [ ] Hasil `php artisan test`
+- [ ] Hasil `php artisan test --testdox`
+- [ ] Uji manual sesuai `docs/PENGUJIAN.md` 3.6
 - [ ] Pull Request di GitHub (diajukan Ridho, di-review dan merge Gagah)
 
 ---

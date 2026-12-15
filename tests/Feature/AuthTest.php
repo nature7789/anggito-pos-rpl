@@ -91,6 +91,23 @@ class AuthTest extends TestCase
         $this->assertAuthenticatedAs($this->kasir);
     }
 
+    public function test_login_berhasil_membuat_ulang_id_session(): void
+    {
+        // Browser mengirim cookie session lama yang sama di setiap permintaan
+        $idLama = str_repeat('a', 40);
+        $cookieSession = [config('session.cookie') => $idLama];
+
+        // Pembanding: login gagal tidak mengganti ID session
+        $this->withCookies($cookieSession)->kirimLogin('admin', 'Salah#123', 'admin');
+        $this->assertSame($idLama, session()->getId());
+
+        // Login berhasil: ID session dibuat ulang (mencegah session fixation, SRS 5.1.3)
+        $this->withCookies($cookieSession)->kirimLogin('admin', 'Admin#123', 'admin')
+            ->assertRedirect(route('admin.dashboard'));
+        $this->assertNotSame($idLama, session()->getId());
+        $this->assertAuthenticatedAs($this->admin);
+    }
+
     // ---------- Login gagal ----------
 
     public function test_password_salah_menampilkan_pesan_username_atau_password_salah(): void
