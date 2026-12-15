@@ -15,7 +15,7 @@ Status: `Belum` · `Dikerjakan` · `Selesai`
 |---|---|---|---|---|---|
 | S1-01 | Setup project: Laravel 13, koneksi `db_pos_rpl`, Tailwind v4, Alpine.js, font, Lucide, repo GitHub `anggito-pos-rpl` | 3.3, batasan 2.5 b–c | sprint1-setup | Selesai | 2026-12-16 |
 | S1-02 | Implementasi database: migration 9 tabel sesuai ERD, model + relasi, seeder akun, kategori, menu, `storage:link` | 4.5.1 ERD, 6.1 | sprint1-database | Selesai | 2026-12-16 |
-| S1-03 | Layout dan komponen UI: layout app (sidebar + topbar), komponen button, card, badge, input, toast, modal, halaman 403 | 3.1, 5.1.1 | sprint1-layout | Belum | |
+| S1-03 | Layout dan komponen UI: layout app (sidebar + topbar), komponen button, card, badge, input, toast, modal, halaman 403 | 3.1, 5.1.1 | sprint1-layout | Selesai | 2026-12-16 |
 | S1-04 | Autentikasi: login dengan role, blokir 3x/5 menit, logout, middleware role, Dashboard Admin dan Kasir | 4.1 SCP-001 a–e, 4.3.1, 5.1.3 a–d, 6.1 a, 6.2 a | sprint1-auth | Belum | |
 | S1-05 | Kelola Data Menu: daftar, tambah (upload gambar), ubah, hapus + cek riwayat transaksi, status Hidden | 4.1 SCP-003 a–e, 4.3.3, 5.1.3 e, 6.1 c, 6.2 c | sprint1-menu | Belum | |
 | S1-06 | Pengujian: feature test autentikasi dan menu (white box) + daftar skenario black box | Pertemuan 14 | sprint1-testing | Belum | |
@@ -25,6 +25,7 @@ Status: `Belum` · `Dikerjakan` · `Selesai`
 |---|---|---|
 | 2026-12-16 | `php artisan test` | S1-01: 2 test, 2 assertions, lulus |
 | 2026-12-16 | `php artisan test` | S1-02: 7 test, 19 assertions, lulus |
+| 2026-12-16 | `php artisan test` | S1-03: 21 test, 77 assertions, lulus |
 
 ### Skenario black box Sprint 1 (diisi saat S1-06)
 | No | Skenario | Hasil yang diharapkan | Status |
@@ -47,12 +48,18 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 9 | ON DELETE `id_user` di tutup_kasir dan pengeluaran_operasional | Tidak disebut | RESTRICT | Konsisten dengan transaksi; user yang punya data tidak bisa terhapus | Catatan |
 | 10 | Kolom waktu | Tidak ada di ERD | `created_at` dan `updated_at` di 9 tabel | Standar Eloquent, diizinkan PRD 3 | Catatan |
 | 11 | SRS 3.3 Karakteristik Software | PHP 8.2 | PHP 8.3.30 | Versi yang disetujui di CLAUDE.md, kompatibel ke atas | Catatan |
+| 12 | Halaman 403 (PRD 4.1 poin 6) | Hanya judul "Akses Ditolak" | Ditambah kalimat "Anda tidak memiliki hak akses ke halaman ini." dan tombol "Kembali ke Dashboard" | Pengguna perlu jalan kembali ke halaman yang boleh diakses | Penambahan teks, dibahas di Review Sprint |
+| 13 | Label sidebar (DESIGN 3.1) | DESIGN: "Kelola Menu" | "Kelola Data Menu" | Mengikuti SRS 5.1.1 c dan use case 4.3.3 (SRS prioritas utama) | DESIGN disesuaikan |
+| 14 | Ikon (DESIGN 5) | Daftar 10 ikon | Ditambah ikon `x` untuk tutup toast | Toast wajib bisa ditutup manual (DESIGN 4) | Catatan desain, DESIGN disesuaikan |
+| 15 | Badge Hidden (DESIGN 4) | "abu" | Latar `hidden` 20% dengan teks `ink` | Kontras teks memenuhi WCAG AA | Catatan desain, DESIGN disesuaikan |
+| 16 | Layout dan komponen UI | Tidak ada di class diagram | `layouts/app`, `layouts/guest`, 8 komponen Blade termasuk `sidebar-link` | Hanya pendukung tampilan; view class diagram dibuat di S1-04/S1-05 | Catatan |
 
 ### Daftar screenshot untuk laporan RPL
 - [ ] Struktur folder project dan `.env` (tanpa password)
 - [ ] Migration setiap tabel + Designer relasi di phpMyAdmin
 - [ ] Struktur tabel users, kategori_menu, menu (phpMyAdmin)
 - [ ] Isi tabel users, kategori_menu, menu setelah `db:seed` (password berbentuk hash)
+- [ ] Layout app (sidebar + topbar) tampilan desktop dan tablet (diambil saat S1-04)
 - [ ] Halaman login (normal, salah password, terblokir)
 - [ ] Dashboard Admin dan Dashboard Kasir
 - [ ] Halaman 403 saat Kasir membuka Kelola Menu
