@@ -1,0 +1,180 @@
+# DESIGN.md — Panduan Tampilan Spera POS
+
+Gaya: **modern, bersih, hangat**. Kartu putih di atas latar krem, sudut membulat, bayangan
+halus, banyak ruang kosong, dan satu warna utama ungu-indigo untuk aksi penting. Referensi
+gaya: dashboard SaaS modern dan aplikasi kasir kafe (sidebar ramping, kartu menu bergambar,
+panel keranjang di kanan).
+
+---
+
+## 1. Warna
+
+### 1.1 Tiga warna brand
+| Token | Hex | Dipakai untuk |
+|---|---|---|
+| `primary` | **#6463B1** | Tombol utama (Simpan, Login, **Bayar**, **Tambah Pesanan**, Tambah Menu), menu aktif di sidebar, link, focus ring, panel brand di halaman login |
+| `cream` | **#ECEED6** | Latar belakang seluruh halaman (area di belakang kartu) |
+| `sage` | **#B0C59C** | Aksen positif: badge "Aktif", stok aman, toast sukses, ilustrasi/aksen dekoratif |
+
+Aturan proporsi: **cream ±60%** (latar), **putih ±30%** (kartu dan sidebar), **primary ±8%**
+(aksi), **sage ±2%** (aksen). Jangan membuat blok besar berwarna sage atau primary selain
+panel brand di halaman login.
+
+### 1.2 Warna turunan dan pendukung
+| Token | Hex | Dipakai untuk |
+|---|---|---|
+| `primary-dark` | #4F4E96 | Hover/aktif tombol primary |
+| `primary-soft` | #E7E6F5 | Latar item sidebar aktif, latar badge info, baris tabel saat hover |
+| `sage-dark` | #4E6340 | Teks di atas latar sage (badge Aktif) |
+| `sage-soft` | #E4ECDB | Latar toast sukses |
+| `surface` | #FFFFFF | Kartu, sidebar, modal, tabel |
+| `surface-alt` | #F6F7EC | Header tabel, latar input |
+| `ink` | #23223F | Teks utama |
+| `muted` | #6B6A85 | Teks sekunder, label |
+| `line` | #DDDFC8 | Garis tepi kartu, input, tabel |
+| `danger` | #D64545 | Tombol Hapus, pesan error, badge "Habis" (merah sesuai SRS) |
+| `danger-soft` | #FBE4E4 | Latar toast error |
+| `warning` | #C98A12 | Teks peringatan stok menipis |
+| `warning-soft` | #FCF1D6 | Latar peringatan stok menipis |
+| `hidden` | #8A8A9E | Badge "Hidden" (abu-abu) |
+
+Kontras: teks putih di atas #6463B1 memiliki rasio ±5,3:1 (lolos WCAG AA). Teks di atas sage
+selalu memakai `sage-dark`, jangan putih.
+
+Catatan SRS: SRS 3.1 menyebut tombol "Bayar" dan "Tambah Pesanan" berwarna highlight "seperti
+biru". #6463B1 adalah ungu kebiruan, sehingga dicatat sebagai penyesuaian kecil saat review.
+
+### 1.3 Tailwind v4 (`resources/css/app.css`)
+```css
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-primary: #6463B1;
+  --color-primary-dark: #4F4E96;
+  --color-primary-soft: #E7E6F5;
+  --color-cream: #ECEED6;
+  --color-sage: #B0C59C;
+  --color-sage-dark: #4E6340;
+  --color-sage-soft: #E4ECDB;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F6F7EC;
+  --color-ink: #23223F;
+  --color-muted: #6B6A85;
+  --color-line: #DDDFC8;
+  --color-danger: #D64545;
+  --color-danger-soft: #FBE4E4;
+  --color-warning: #C98A12;
+  --color-warning-soft: #FCF1D6;
+  --color-hidden: #8A8A9E;
+
+  --radius-card: 1rem;
+  --shadow-card: 0 1px 2px rgb(35 34 63 / 0.04), 0 4px 16px rgb(35 34 63 / 0.06);
+}
+```
+
+---
+
+## 2. Tipografi
+
+Font: **Plus Jakarta Sans** untuk semua teks. Angka harga memakai `tabular-nums`.
+
+| Elemen | Ukuran / berat |
+|---|---|
+| Judul halaman | 24px, semibold, `ink` |
+| Judul kartu | 16–18px, semibold |
+| Teks isi | 14px, regular |
+| Label form, header tabel | 13px, medium, `muted` |
+| Harga pada kartu/struk | 16px, semibold, `ink` |
+| Total besar (keranjang, struk) | 22–24px, bold |
+
+Format uang: `Rp 15.000` (titik pemisah ribuan, tanpa desimal).
+
+---
+
+## 3. Tata Letak
+
+### 3.1 Halaman setelah login (SRS 5.1.1 a: menu kiri, area kerja kanan)
+```
+┌──────────────┬──────────────────────────────────────────────┐
+│ SIDEBAR      │ TOPBAR: Judul halaman          [chip pengguna]│
+│ (putih,      ├──────────────────────────────────────────────┤
+│  lebar 248px)│                                              │
+│ Logo Spera   │   AREA KERJA (latar cream, padding 24–32px)   │
+│ POS          │   berisi kartu-kartu putih                    │
+│              │                                              │
+│ • Dashboard  │                                              │
+│ • Kelola Menu│                                              │
+│ ...          │                                              │
+│ [Logout]     │                                              │
+└──────────────┴──────────────────────────────────────────────┘
+```
+- Sidebar: latar putih, garis kanan `line`. Item menu: ikon Lucide + label, tinggi 44px,
+  radius 12px. Item aktif: latar `primary-soft`, teks dan ikon `primary`, garis kiri 3px `primary`.
+- Isi sidebar menyesuaikan role. Admin Sprint 1: Dashboard, Kelola Menu.
+  Kasir Sprint 1: Dashboard. (Menu lain ditambahkan pada sprint terkait, bukan sekarang.)
+- Bagian bawah sidebar: chip pengguna (avatar inisial dalam lingkaran `primary-soft`,
+  nama, role) dan tombol Logout bergaya outline.
+- Topbar: putih transparan, judul halaman di kiri, tanggal hari ini di kanan.
+- Lebar minimum 1366px nyaman; pada tablet landscape sidebar menyempit menjadi ikon saja.
+
+### 3.2 Halaman login
+Dua kolom:
+- **Kiri (45%)**: panel `primary` dengan logo dan nama **Spera POS**, subjudul
+  "Street Coffee Tambak Boyo", dan bentuk dekoratif lingkaran/blob `sage` dan `cream`
+  semi-transparan. Teks putih.
+- **Kanan (55%)**: latar `cream`, kartu putih di tengah (lebar 420px) berisi judul
+  "Masuk ke Spera POS", pilihan role berupa **segmented control** dua tombol
+  (Kasir / Admin-Pemilik, yang terpilih berwarna `primary`), input Username, input Password
+  (dengan tombol tampil/sembunyi), tombol **Login** lebar penuh `primary`.
+- Pesan error tampil sebagai toast pojok kanan atas, dan input yang salah diberi garis `danger`.
+
+### 3.3 Dashboard (Sprint 1)
+Kartu sambutan: "Selamat datang, [nama]" + role, dan kartu tautan cepat ke menu yang tersedia
+untuk role tersebut. Jangan membuat angka omzet/grafik palsu; isi ringkasan dibuat di Sprint 3.
+
+### 3.4 Kelola Data Menu (Sprint 1)
+- Header: judul "Kelola Data Menu" + tombol `primary` "+ Tambah Menu" di kanan.
+- Kartu putih berisi tabel: Gambar (thumbnail 48×48 radius 10px; placeholder ikon cangkir di
+  latar `surface-alt` jika kosong), Nama Menu, Kategori, Harga (rata kanan), Status (badge),
+  Aksi (tombol ikon Ubah `primary` outline, Hapus `danger` outline).
+- Header tabel latar `surface-alt`, baris dipisah garis `line`, hover `primary-soft` 40%.
+- Kondisi kosong: ikon, teks "Belum ada menu", dan tombol Tambah Menu.
+
+### 3.5 Form Tambah/Ubah Menu
+Kartu putih lebar maksimum 720px, dua kolom: kiri area upload gambar (kotak putus-putus
+`line`, pratinjau gambar setelah dipilih, keterangan "JPG/PNG, maks 2 MB"), kanan input
+Nama Menu, Kategori (select), Harga (prefix "Rp"), Status (segmented Aktif/Hidden).
+Tombol kanan bawah: "Batal" (outline) dan "Simpan" (`primary`).
+Pesan validasi tampil di bawah input terkait (teks `danger` 13px) dan toast error.
+
+### 3.6 Gaya Sprint 2 (untuk konsistensi nanti, jangan dibuat sekarang)
+Halaman POS: grid kartu menu bergambar di kiri (3–4 kolom), panel keranjang putih menempel di
+kanan dengan total besar dan tombol **Bayar** `primary` besar. Menu habis: kartu redup + badge
+"Habis" `danger`.
+
+---
+
+## 4. Komponen (buat sebagai Blade component di `resources/views/components/`)
+
+| Komponen | Varian | Aturan |
+|---|---|---|
+| `x-button` | primary, outline, danger, ghost | tinggi 40px (lg 48px), radius 12px, semibold 14px, transisi 150ms, focus ring 3px `primary` 30% |
+| `x-card` | default | `surface`, radius 16px, `shadow-card`, padding 24px |
+| `x-badge` | aktif (sage/sage-dark), hidden (abu), habis (danger-soft/danger), menipis (warning-soft/warning), info (primary-soft/primary) | radius penuh, 12px medium, padding 4×10px |
+| `x-input`, `x-select` | default, error | tinggi 44px, radius 12px, latar `surface-alt`, garis `line`, focus garis `primary` |
+| `x-toast` | sukses, error, peringatan | **pojok kanan atas**, lebar 360px, ikon + pesan, tutup otomatis 4 detik, bisa ditutup manual (Alpine.js). Dipicu dari session flash `success` / `error` / `warning` |
+| `x-modal` | konfirmasi hapus | overlay `ink` 40%, kartu putih radius 20px, ikon peringatan `danger`, judul "Hapus Menu", teks "Yakin ingin menghapus menu ini?", tombol "Batal" dan "Hapus" (danger) |
+
+## 5. Ikon (Lucide)
+Dashboard `layout-dashboard`, Kelola Menu `coffee`, Logout `log-out`, Tambah `plus`,
+Ubah `pencil`, Hapus `trash-2`, Sukses `circle-check`, Error `circle-x`, Peringatan
+`triangle-alert`, Gambar kosong `image`. Ukuran 18–20px, stroke 1.75.
+
+## 6. Interaksi dan Aksesibilitas
+- Semua tombol dan input punya focus ring yang terlihat.
+- Tombol yang memproses form dinonaktifkan setelah diklik (mencegah kirim ganda).
+- Teks tombol dan label dalam Bahasa Indonesia sesuai istilah SRS.
+- Jangan memakai warna sebagai satu-satunya penanda status; badge selalu berisi teks.
