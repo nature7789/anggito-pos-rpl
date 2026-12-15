@@ -166,6 +166,17 @@ class MenuTest extends TestCase
             ->assertSee(Storage::url('menu/aren.jpg'), false);
     }
 
+    public function test_nama_menu_berisi_kode_html_tampil_sebagai_teks(): void
+    {
+        $this->buatMenu(['nama_menu' => '<script>alert(1)</script>']);
+
+        // Blade {{ }} mengubah < > menjadi &lt; &gt;, jadi skrip tidak dijalankan browser
+        $this->actingAs($this->admin)->get(route('menu.index'))
+            ->assertOk()
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
+    }
+
     public function test_daftar_menu_kosong_menampilkan_belum_ada_menu(): void
     {
         $this->actingAs($this->admin)->get(route('menu.index'))
