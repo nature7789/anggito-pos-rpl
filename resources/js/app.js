@@ -16,6 +16,10 @@ import {
     EyeOff,
     Package,
     BookOpen,
+    ShoppingCart,
+    Minus,
+    Banknote,
+    QrCode,
 } from 'lucide';
 
 // Alpine.js untuk interaksi kecil (toast, modal, tampil/sembunyi password)
@@ -41,6 +45,10 @@ createIcons({
         EyeOff,
         Package,
         BookOpen,
+        ShoppingCart,
+        Minus,
+        Banknote,
+        QrCode,
     },
     attrs: {
         'stroke-width': 1.75,

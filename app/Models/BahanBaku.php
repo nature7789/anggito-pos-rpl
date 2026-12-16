@@ -65,4 +65,33 @@ class BahanBaku extends Model
     {
         return (float) $this->stok <= (float) $this->stok_minimum;
     }
+
+    /**
+     * True jika stok cukup untuk dipakai sebanyak $jumlah (class diagram 4.5.2.2).
+     * Dibandingkan dalam satuan seperseratus (bilangan bulat) agar tidak ada
+     * selisih pembulatan float, mis. 8.08 × 3 = 24.240000000000002.
+     */
+    public function cekStok(int|float|string $jumlah): bool
+    {
+        return self::keSeperseratus($this->stok) >= self::keSeperseratus($jumlah);
+    }
+
+    /**
+     * Mengurangi stok sebanyak $jumlah lalu menyimpannya (dipakai setelah transaksi tersimpan).
+     */
+    public function kurangiStok(int|float|string $jumlah): bool
+    {
+        $sisa = self::keSeperseratus($this->stok) - self::keSeperseratus($jumlah);
+        $this->stok = number_format($sisa / 100, 2, '.', '');
+
+        return $this->save();
+    }
+
+    /**
+     * 12.5 → 1250. Nilai stok/takaran paling banyak 2 angka di belakang titik.
+     */
+    public static function keSeperseratus(int|float|string|null $nilai): int
+    {
+        return (int) round((float) $nilai * 100);
+    }
 }

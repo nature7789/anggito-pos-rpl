@@ -263,11 +263,34 @@ SRS 4.1 SCP-004 a–f, use case 4.3.4, sequence 4.6.4.
    jumlah_bahan × jumlah item saat transaksi disimpan (divalidasi ulang di DB transaction);
    catatan item tidak mengubah takaran; batal transaksi tidak mengembalikan stok.
 
-### 4.4 SCP-002 Transaksi Penjualan — Sprint 2 (JANGAN DIKERJAKAN DI SPRINT 1)
-SRS 4.1 SCP-002 a–j, use case 4.3.2. Grid menu aktif, validasi stok berdasarkan resep + label
-"Habis", keranjang + catatan, hapus item, total otomatis, bayar Tunai (uang diterima, kembalian,
-"Uang Pas", "Uang kurang Rp [X]") atau QRIS (konfirmasi kasir), batal, simpan transaksi +
-kurangi stok otomatis, struk digital. Tanpa diskon, tanpa tombol cetak.
+### 4.4 SCP-002 Transaksi Penjualan — SPRINT 2 (selesai di S2-02)
+SRS 4.1 SCP-002 a–j, use case 4.3.2, sequence 4.6.2. Kasir dan Admin/Pemilik (`/transaksi`).
+Tanpa diskon, tanpa tombol cetak.
+
+1. **Halaman POS**: grid kartu menu Aktif (gambar, nama, harga) dan panel keranjang di kanan.
+   Menu yang tidak bisa dibuat 1 porsi lagi dari stok (setelah isi keranjang) atau belum punya
+   resep tampil redup dengan badge "Habis" dan tidak bisa diklik.
+2. **Tambah pesanan**: klik kartu → modal Jumlah + Catatan (opsional) → `tambahKeKeranjang()`
+   dengan validasi stok. Keranjang di session, satu baris per menu + catatan (catatan sama tanpa
+   beda huruf besar/kecil dan spasi digabung). Batas 99 per baris; stok dihitung dari total semua
+   baris menu yang sama.
+3. **Ubah/hapus item**: tombol − / + (`ubahJumlah`); Hapus dan − saat jumlah 1 membuka konfirmasi
+   "Hapus [Nama Menu] dari keranjang?". Menu yang menjadi Hidden dibuang otomatis dari keranjang.
+4. **Bayar** (nonaktif jika keranjang kosong) → modal Pembayaran berisi ringkasan dan total.
+   - **Tunai**: input Uang Diterima; pratinjau "Uang kurang Rp [X]" / "Uang Pas, tidak ada
+     kembalian" / kembalian; tombol "Uang kembalian tidak tersedia" → peringatan + "Beralih ke
+     QRIS" (tidak disimpan). "Proses Pembayaran" → `prosesTunai()` → `hitungKembalian()` →
+     `simpanTransaksi()`.
+   - **QRIS**: `prosesQRIS()` menandai menunggu konfirmasi → "Silakan scan QRIS di meja" +
+     "Konfirmasi Pembayaran Diterima" → `konfirmasiQRIS()` → `simpanTransaksi()`.
+   - **Batal** → `batalkanPembayaran()`: kembali ke POS, keranjang tetap.
+5. **simpanTransaksi()** dalam satu DB transaction: kunci baris bahan baku, validasi ulang stok,
+   simpan `transaksi` dan satu baris `detail_transaksi` per baris keranjang (harga dari DB, dengan
+   catatan), lalu `kurangiStok(idTransaksi)`. Gagal → rollback, keranjang tetap.
+6. **Struk** (`/transaksi/{id}/struk`): "Spera Coffee", "Tambak Boyo, Condong Catur", "#" + id,
+   tanggal-jam, nama kasir, item (jumlah × harga, catatan, subtotal), total, metode; struk Tunai
+   terakhir + uang diterima dan kembalian (dari session, tidak disimpan di DB). Tombol
+   "Transaksi Baru". Struk lama bisa dibuka Kasir dan Admin lewat URL.
 
 ### 4.5 SCP-005 Laporan & Keuangan — Sprint 3 (JANGAN DIKERJAKAN SEBELUM SPRINT 3)
 SRS 4.1 SCP-005 a–f, use case 4.3.5. Tutup kasir (selisih, anomali > 10%), pengeluaran
@@ -343,6 +366,36 @@ Catatan implementasi (rincian di deviasi PROGRESS No 37–51):
   memanggil `validasiTakaran()` untuk setiap takaran.
 - Tipe kembalian array diimplementasikan sebagai Collection Eloquent.
 
+### 5.5 Mengelola Transaksi Penjualan (SRS 4.5.2.2)
+| Class | Stereotype / file | Atribut | Function |
+|---|---|---|---|
+| POSView | «view» `transaksi/index.blade.php` (+ `transaksi/tambah.blade.php`) | daftarMenu: array, keranjang: array, totalHarga: float | + tampilkanGridMenu(), + tampilkanLabelHabis(idMenu), + tampilkanKeranjang(), + inputCatatan(catatan), + tampilkanRingkasan(), + tampilkanPesan(pesan) |
+| PembayaranView | «view» `transaksi/pembayaran.blade.php` (modal) + `transaksi/struk.blade.php` | metodePembayaran: string, nominalDiterima: float, kembalian: float | + tampilkanFormTunai(), + tampilkanKembalian(), + tampilkanPeringatanKembalian(), + tampilkanInfoQRIS(), + tampilkanTombolKonfirmasi(), + tampilkanStruk(transaksi) |
+| TransaksiController | «controller» | — | + index(), + tambahKeKeranjang(idMenu, catatan), + hapusDariKeranjang(idMenu), + hitungTotal(): float, + prosesTunai(nominal), + prosesQRIS(), + konfirmasiQRIS(), + batalkanPembayaran(), - hitungKembalian(nominal): float, - simpanTransaksi(): Transaksi |
+| ValidasiStokController | «controller» | — | + validasiStok(idMenu, qty): bool, + kurangiStok(idTransaksi), - hitungKebutuhanBahan(idMenu, qty), - cekKetersediaan(idBahan, kebutuhan): bool |
+| Transaksi | «model» tabel `transaksi` | id_transaksi, id_user, tanggal: datetime, total: float, metode_pembayaran: string | + simpan(), + cariById(id): Transaksi, + getDetail(): array |
+| DetailTransaksi | «model» tabel `detail_transaksi` | (lihat 5.2) | + simpan(), + hitungSubtotal(): float |
+| Menu | «model» | (lihat 5.2) | + getMenuAktif(): array, + cariById(id): Menu |
+| Resep | «model» | (lihat 5.4) | + getByMenu(idMenu): array |
+| BahanBaku | «model» | (lihat 5.4) | + cekStok(jumlah): bool, + kurangiStok(jumlah) |
+
+Relasi: POSView 1–1 TransaksiController; PembayaranView 1–1 TransaksiController;
+TransaksiController «include» ValidasiStokController; TransaksiController 1–0..* Transaksi;
+Transaksi 1–1..* DetailTransaksi (memiliki, komposisi); DetailTransaksi 0..*–1 Menu (tercatat dalam);
+ValidasiStokController «use» Resep; Menu 1–0..* Resep; Resep 0..*–1 BahanBaku (menggunakan).
+
+Catatan implementasi (rincian di deviasi PROGRESS No 52–72):
+- Route: `GET /transaksi` index; `POST /transaksi/keranjang/{idMenu}`; `PATCH`/`DELETE
+  /transaksi/keranjang/{kunci}`; `POST /transaksi/tunai`, `/transaksi/qris`,
+  `/transaksi/qris/konfirmasi`, `/transaksi/batal`; `GET /transaksi/{id}/struk`.
+- `hapusDariKeranjang(kunci)` memakai kunci baris (menu + catatan); tambahan `ubahJumlah()`.
+- `prosesTunai(Request)` membaca field `nominal`; `simpanTransaksi()` membaca metode dari session.
+- Method tambahan `struk(id)` menampilkan `tampilkanStruk(transaksi)`.
+- Helper privat tambahan: `validasiKeranjang()`, `tolakPembayaran()`, `rupiah()`, `buatKunci()`,
+  `buangMenuTidakTersedia()`, `pesanStokGagal()`; `ValidasiStokController::getBahanKurang()`,
+  `BahanBaku::keSeperseratus()`.
+- Tipe float untuk uang diimplementasikan sebagai int; stok/takaran dihitung dalam seperseratus.
+
 ---
 
 ## 6. Ketentuan Data dan Validasi (SRS Bab 6) — pesan harus PERSIS
@@ -391,6 +444,21 @@ Pesan sukses: "Data bahan baku berhasil disimpan", "Bahan baku berhasil dihapus"
 Peringatan: "Stok [Nama Bahan] menipis, segera belanja!" (stok ≤ stok minimum, setelah simpan).
 Konfirmasi hapus: "Yakin ingin menghapus bahan baku ini?", "Yakin ingin menghapus resep menu ini?".
 
+### 6.4 Transaksi Penjualan (SRS 6.1 b, 6.2 b)
+| Input / kondisi | Aturan | Pesan jika gagal |
+|---|---|---|
+| menu dipilih | status Aktif | menu Hidden di keranjang dibuang: "Menu [Nama Menu] tidak tersedia" (toast kuning) |
+| stok (masuk keranjang, ubah jumlah, bayar, simpan) | stok bahan cukup untuk total keranjang | "Stok [Nama Bahan] tidak mencukupi"; menu tanpa resep: "Menu [Nama Menu] belum memiliki resep" |
+| jumlah | wajib, bilangan bulat 1–99 per baris keranjang | "Jumlah minimal 1", "Jumlah maksimal 99" |
+| catatan | opsional, maks 100 karakter | "Catatan maksimal 100 karakter" |
+| keranjang saat bayar | tidak boleh kosong | "Keranjang masih kosong" |
+| metode pembayaran | `Tunai` atau `QRIS`; konfirmasi QRIS hanya setelah QRIS dipilih | "Metode pembayaran wajib dipilih" |
+| nominal (Tunai) | wajib, bilangan bulat 0–4.294.967.295 | "Nominal uang harus berupa angka" |
+| nominal (Tunai) | tidak kurang dari total | "Uang kurang Rp [X]" (X = total − nominal) |
+
+Informasi: "Uang Pas, tidak ada kembalian", "Uang kembalian tidak tersedia", "Silakan scan QRIS di meja".
+Pesan sukses: "Transaksi berhasil disimpan". Konfirmasi hapus item: "Hapus [Nama Menu] dari keranjang?".
+
 ---
 
 ## 7. Kebutuhan Non-Fungsional yang Berlaku di Sprint 1
@@ -406,6 +474,6 @@ Konfirmasi hapus: "Yakin ingin menghapus bahan baku ini?", "Yakin ingin menghapu
 | No | Pertanyaan | Sprint |
 |---|---|---|
 | 1 | Data asli bahan baku, satuan, harga beli, dan takaran resep setiap menu — **Terjawab (2026-12-16):** data asli dari pemilik, dipakai di `BahanBakuSeeder` dan `ResepSeeder` (3.11) | 2 |
-| 2 | ERD transaksi tidak punya kolom uang diterima; struk menampilkan kembalian dari data session setelah simpan, atau kolom ditambah (SRS disesuaikan)? | 2 |
+| 2 | ERD transaksi tidak punya kolom uang diterima; struk menampilkan kembalian dari data session setelah simpan, atau kolom ditambah (SRS disesuaikan)? — **Terjawab (2026-12-16):** tidak disimpan di DB; uang diterima dan kembalian disimpan di session untuk struk terakhir, ERD tetap | 2 |
 | 3 | Cara menghitung HPP: harga_beli dianggap per satuan (per gram/ml/pcs)? — **Terjawab (2026-12-16):** ya, harga_beli per satuan dan satuan stok = satuan takaran; HPP = Σ jumlah_bahan × harga_beli. Cara pembulatan HPP ditentukan di Sprint 3 | 3 |
 | 4 | Menu "Cookies" (makanan) tidak masuk kategori Kopi/Non-Kopi, belum dimasukkan ke seeder | — |

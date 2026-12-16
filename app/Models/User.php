@@ -6,6 +6,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Hash;
@@ -54,5 +55,11 @@ class User extends Authenticatable
     public function getRole(): string
     {
         return $this->role;
+    }
+
+    // Relasi "melakukan": satu pengguna mencatat banyak transaksi
+    public function transaksi(): HasMany
+    {
+        return $this->hasMany(Transaksi::class, 'id_user', 'id_user');
     }
 }

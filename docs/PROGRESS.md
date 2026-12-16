@@ -94,6 +94,27 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 49 | Sequence 4.6.4 | Alt "Tambah / edit bahan baku" memanggil `store(request)`; alur resep hanya simpan resep (`store`) dengan `validasiTakaran(takaran)` langsung; ubah dan hapus resep tidak digambarkan | Ubah bahan baku memakai `update(request, id)`; ubah dan hapus resep memakai `update(request, id)` dan `destroy(id)`; `validasiTakaran()` dipanggil lewat `validasiInputResep()` (No 43). Langkah lain (index → getAll, simpan → cekStokMinimum → isStokMenipis → peringatan menipis, index → getMenuTanpaResep, create(idMenu), destroy → cekPenggunaanDiResep → getByBahan → hapus) sesuai diagram | `update` dan `destroy` ResepController ada di class diagram 4.5.2.4 dan SCP-004 meminta ubah/hapus resep | Sequence 4.6.4 dilengkapi saat revisi SRS |
 | 50 | Ubah satuan bahan baku | Tidak diatur | Satuan boleh diubah walaupun bahan sudah dipakai di resep; tidak ada aturan tambahan | Keputusan Ridho; admin bertanggung jawab menyesuaikan takaran | Catatan |
 | 51 | Peringatan stok menipis (use case 4.3.4) | Peringatan saat stok ≤ stok minimum | Toast kuning "Stok [Nama Bahan] menipis, segera belanja!" hanya setelah simpan; di daftar ditandai baris kuning dan badge "Menipis" | Toast tidak muncul berulang setiap halaman dibuka, tetapi status tetap terlihat di daftar | Catatan |
+| 52 | Keranjang (S2-02, use case 4.3.2) | Keranjang belanja + catatan | Disimpan di session; satu baris per menu + catatan, kunci `{id_menu}-{8 karakter hash catatan}`. Catatan dibandingkan setelah spasi awal/akhir dibuang dan tanpa beda huruf besar/kecil; teks yang tampil adalah yang pertama diketik; teks catatan tidak ikut di URL | Catatan berbeda harus menjadi baris detail_transaksi terpisah (keputusan Ridho) | Catatan |
+| 53 | Jumlah dan catatan (SRS 6.1 b.2–3) | Jumlah bulat minimal 1; catatan maks 100 karakter; tanpa teks pesan | Batas 99 per baris keranjang (= per baris detail_transaksi); pesan "Jumlah minimal 1", "Jumlah maksimal 99", "Catatan maksimal 100 karakter"; tombol − / + di baris keranjang (`ubahJumlah`) | Mencegah salah ketik jumlah besar; setiap input butuh pesan (keputusan Ridho) | Penambahan pesan; PRD 6.4 disesuaikan |
+| 54 | Label "Habis" (SRS 6.1 b.1, 6.2 b.1) | Menu habis jika stok tidak mencukupi | Habis = 1 porsi lagi tidak bisa dibuat dari stok setelah isi keranjang, dihitung dari total semua baris menu yang sama + bahan yang dipakai menu lain di keranjang. Menu tanpa resep dianggap Habis, pesan tambahan "Menu [Nama Menu] belum memiliki resep" | Stok bahan dipakai bersama beberapa menu | Penambahan pesan; PRD 6.4 disesuaikan |
+| 55 | Function TransaksiController (class diagram 4.5.2.2) | `hapusDariKeranjang(idMenu)`; tidak ada function ubah jumlah | `hapusDariKeranjang(kunci)`; function tambahan `ubahJumlah(request, kunci)`, `ambilKeranjang()`, `totalJumlahMenu(idMenu)`, privat `buatKunci()`, `buangMenuTidakTersedia()`, `pesanStokGagal()` | Satu menu bisa punya beberapa baris (catatan berbeda), jadi baris dikenali dari kunci | Catatan (function tambahan) |
+| 56 | ValidasiStokController | «controller» dengan validasiStok, kurangiStok, hitungKebutuhanBahan, cekKetersediaan | Tanpa route, dipanggil TransaksiController. Perhitungan dalam satuan seperseratus (bilangan bulat). Tambahan `getBahanKurang()` (nama bahan untuk pesan) dan `BahanBaku::keSeperseratus()` | Menghindari selisih pembulatan float (8,08 × 3) | Catatan (function tambahan) |
+| 57 | Menu Hidden/terhapus di keranjang | Tidak diatur | Dibuang otomatis dari keranjang saat POS dibuka, toast kuning "Menu [Nama Menu] tidak tersedia" | SRS 6.1 b.1: hanya menu Aktif yang dapat dipilih | Penambahan pesan |
+| 58 | Hapus item keranjang (SCP-002) | Hapus item | Tombol Hapus dan tombol − saat jumlah 1 membuka modal "Hapus dari Keranjang" / "Hapus [Nama Menu] dari keranjang?"; komponen `x-modal` menerima pesan lewat event dan menampilkannya dengan `x-text` | Tombol Hapus selalu didahului konfirmasi (SRS 5.1.1 b); `x-text` mencegah HTML dari nama menu | DESIGN 4 disesuaikan |
+| 59 | Akses POS dan navigasi (lanjutan No 22) | Kasir dan Admin/Pemilik (use case 4.3.2) | Route `role:kasir,admin`; item sidebar "Transaksi Penjualan" (ikon `shopping-cart`) untuk kedua role; kartu tautan cepat di Dashboard Kasir dan Admin; ikon `minus` | Sesuai aktor use case 4.3.2 | DESIGN 3.1 dan 5 disesuaikan |
+| 60 | Uang diterima dan kembalian (PRD 8 No 2) | ERD transaksi tanpa kolom uang diterima/kembalian | Tidak disimpan di database; disimpan di session `struk_terakhir` untuk struk terakhir | ERD tetap sesuai SRS (keputusan Ridho) | PRD 8 No 2 terjawab |
+| 61 | `prosesTunai(nominal)` (class diagram 4.5.2.2) | Parameter nominal | `prosesTunai(Request)`, nominal dibaca dari field form `nominal` | Pola Laravel, sama dengan `store(request)` | Catatan |
+| 62 | `simpanTransaksi(): Transaksi` | Tanpa parameter | Tetap tanpa parameter; metode pembayaran dibaca dari session `metode_pembayaran` yang diisi `prosesTunai()` / `prosesQRIS()` | Mengikuti signature class diagram | Catatan |
+| 63 | Sequence 4.6.2 langkah 22–24 | `prosesTunai` → `hitungKembalian` → `tampilkanKembalian()`, simpan di langkah 30 | `tampilkanKembalian()` dan `tampilkanPeringatanKembalian()` berupa pratinjau Alpine sebelum tombol "Proses Pembayaran"; server menghitung ulang kembalian lalu menyimpan dalam satu request | Use case 4.3.2 langkah 6: tombol "Proses Pembayaran" langsung menyimpan; nilai resmi tetap dari server | Sequence 4.6.2 disesuaikan saat revisi SRS |
+| 64 | Sequence 4.6.2 langkah 30–34 | simpan → detail → kurangiStok | Di dalam satu DB transaction: `lockForUpdate` baris bahan baku → validasi ulang stok → `Transaksi::simpan()` → `DetailTransaksi::simpan()` per baris keranjang → `kurangiStok(idTransaksi)`; gagal → rollback, keranjang tetap | SRS 6.2 b.5: stok tidak boleh minus, juga saat dua kasir menyimpan bersamaan | Sequence 4.6.2 dilengkapi saat revisi SRS |
+| 65 | `tampilkanStruk(transaksi)` (PembayaranView) | Function view | Halaman `transaksi/struk` lewat method tambahan `struk(id)` (`GET /transaksi/{id}/struk`), bisa dibuka Kasir dan Admin. Uang diterima dan kembalian hanya tampil untuk struk Tunai terakhir (session); struk lama tanpa baris itu | Struk punya alamat sendiri (bisa di-refresh); data uang tidak ada di DB (No 60) | Catatan (method tambahan) |
+| 66 | Helper privat TransaksiController | — | `validasiKeranjang()`, `tolakPembayaran(pesan)`, `rupiah(nilai)` | Pemeriksaan sama dipakai prosesTunai, prosesQRIS, dan simpanTransaksi | Catatan (function tambahan) |
+| 67 | Pesan pembayaran (SRS 6.2 b.2–4) | Hanya "Uang kurang Rp [X]" | + "Keranjang masih kosong", "Metode pembayaran wajib dipilih", "Nominal uang harus berupa angka" (bilangan bulat 0–4.294.967.295), "Transaksi berhasil disimpan" | Setiap validasi butuh pesan yang jelas (keputusan Ridho) | Penambahan pesan; PRD 6.4 disesuaikan |
+| 68 | Tanda QRIS menunggu konfirmasi | Tidak diatur | Session `metode_pembayaran = QRIS` dihapus saat keranjang berubah, saat Batal, dan saat pembayaran gagal; `konfirmasiQRIS()` tanpa tanda ditolak "Metode pembayaran wajib dipilih" | Yang disimpan harus sama dengan keranjang yang tampil saat QRIS dipilih | Catatan |
+| 69 | Tipe float (lanjutan No 2) | `hitungTotal(): float`, `hitungKembalian(nominal): float`, `total`, `harga`, `subtotal` float | `int` (rupiah bilangan bulat) | SRS 6.1 b.5 | Catatan |
+| 70 | "Uang kembalian tidak tersedia" (use case 4.3.2 langkah 5) | Peringatan + opsi pembayaran alternatif | Tombol "Uang kembalian tidak tersedia" hanya muncul jika ada kembalian; menampilkan peringatan + tombol "Beralih ke QRIS"; tidak disimpan | Keputusan Ridho | Catatan |
+| 71 | Isi struk (SCP-002 j) | Struk digital di layar | "Spera Coffee", "Tambak Boyo, Condong Catur", "#" + id, tanggal-jam, nama kasir, item (jumlah × harga, catatan, subtotal), total, metode; Tunai terakhir + uang diterima dan kembalian; tanpa tombol cetak; tombol "Transaksi Baru". Tidak ada peringatan stok menipis setelah transaksi | SRS 2.5 e: struk digital; peringatan menipis milik SCP-004 | Catatan |
+| 72 | Ikon (DESIGN 5) | — | + `banknote` (Tunai), `qr-code` (QRIS) | Pilihan metode di modal Pembayaran | DESIGN disesuaikan |
 
 ### Daftar screenshot untuk laporan RPL
 - [ ] Struktur folder project dan `.env` (tanpa password)
@@ -123,19 +144,28 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | ID | Tugas | Acuan SRS | Branch | Status | Tanggal selesai |
 |---|---|---|---|---|---|
 | S2-01 | Kelola Data Bahan Baku & Resep: daftar bahan + stok, tambah/ubah, peringatan stok menipis, hapus dengan cek resep, daftar menu tanpa resep, simpan/ubah/hapus resep, data awal bahan baku dan resep | 4.1 SCP-004 a–f, 4.3.4, 4.4.4, 4.5.2.4, 4.6.4, 5.1.1 d, 6.1 d, 6.2 d | sprint2-bahan-baku | Selesai | 2026-12-16 |
-| S2-02 | Transaksi Penjualan: grid menu aktif, validasi stok + label "Habis", keranjang + catatan, total otomatis, bayar Tunai/QRIS, batal, simpan transaksi + kurangi stok otomatis, struk digital | 4.1 SCP-002 a–j, 4.3.2, 4.4.2, 4.5.2.2, 4.6.2, 5.1.1 b/e/f, 5.1.2.1 c/h, 6.1 b, 6.2 b | sprint2-transaksi | Belum | |
+| S2-02 | Transaksi Penjualan: grid menu aktif, validasi stok + label "Habis", keranjang + catatan, total otomatis, bayar Tunai/QRIS, batal, simpan transaksi + kurangi stok otomatis, struk digital | 4.1 SCP-002 a–j, 4.3.2, 4.4.2, 4.5.2.2, 4.6.2, 5.1.1 b/e/f, 5.1.2.1 c/h, 6.1 b, 6.2 b | sprint2-transaksi | Selesai | 2026-12-16 |
 | S2-03 | Pengujian Sprint 2: feature test (white box + basis path) dan skenario black box SCP-004 dan SCP-002, termasuk uji manual Sprint 1 yang tertunda | Pertemuan 14 | sprint2-testing | Belum | |
 
 ### Hasil test
 | Tanggal | Perintah | Hasil |
 |---|---|---|
 | 2026-12-16 | `php artisan test` | S2-01: 190 test, 788 assertions, lulus (+92 test dari Sprint 1: bahan baku, model bahan baku, resep, model resep, seeder); `npm run build` berhasil |
+| 2026-12-16 | `php artisan test` | S2-02 tahap 1 (POS, label Habis, keranjang): 246 test, 993 assertions, lulus |
+| 2026-12-16 | `php artisan test` | S2-02 tahap 2 (pembayaran Tunai/QRIS, simpan transaksi, struk): 278 test, 1149 assertions, lulus (+32 test `PembayaranTest`); `npm run build` berhasil; cek browser oleh Ridho sesuai (stok setelah 1 Aren Latte: Biji Kopi 9982, Susu UHT 19966, Creamer 5991,92, SKM 5438,95, Sirup Gula Aren 2983, Cup 999) |
 
 ### File S2-01
 `BahanBakuController`, `ResepController`, model `BahanBaku` dan `Resep` (baru), `Menu` (relasi `resep()` dan `getMenuTanpaResep()`),
 `BahanBakuSeeder`, `ResepSeeder`, `DatabaseSeeder`, `MenuSeeder` (Bomberry ke Kopi), view `bahan-baku/index`, `bahan-baku/form`,
 `resep/index`, `resep/form`, sidebar `layouts/app`, dashboard admin, `resources/js/app.js` (ikon `package`, `book-open`), `routes/web.php`,
 test `BahanBakuTest`, `BahanBakuModelTest`, `ResepTest`, `ResepModelTest`, `DatabaseSeederTest`. Deviasi: No 37–51.
+
+### File S2-02
+`TransaksiController`, `ValidasiStokController`, model `Transaksi` (baru), `BahanBaku` (`cekStok()`, `kurangiStok()`, `keSeperseratus()`),
+`DetailTransaksi` (`simpan()`, `hitungSubtotal()`, relasi `transaksi()`), `User` (relasi `transaksi()`), view `transaksi/index`,
+`transaksi/tambah`, `transaksi/pembayaran`, `transaksi/struk`, `components/modal`, sidebar `layouts/app`, `dashboard/admin`,
+`dashboard/kasir`, `resources/js/app.js` (ikon `shopping-cart`, `minus`, `banknote`, `qr-code`), `routes/web.php`,
+test `TransaksiTest`, `TransaksiModelTest`, `ValidasiStokTest`, `PembayaranTest`. Deviasi: No 52–72.
 
 ### Daftar screenshot Sprint 2
 - [ ] Daftar bahan baku dengan baris kuning dan badge "Menipis"
@@ -150,6 +180,14 @@ test `BahanBakuTest`, `BahanBakuModelTest`, `ResepTest`, `ResepModelTest`, `Data
 - [ ] Isi tabel `bahan_baku` dan `resep` di phpMyAdmin setelah seeder
 - [ ] Coding BahanBakuController, ResepController, model BahanBaku dan Resep
 - [ ] Hasil `php artisan route:list` dan `php artisan test`
+- [ ] Halaman POS: grid menu dengan label "Habis", keranjang dengan dua baris catatan berbeda
+- [ ] Modal Tambah Pesanan dan modal "Hapus [Nama Menu] dari keranjang?"
+- [ ] Modal Pembayaran Tunai: "Uang kurang Rp [X]", "Uang Pas, tidak ada kembalian", kembalian, peringatan "Uang kembalian tidak tersedia"
+- [ ] Modal QRIS: "Silakan scan QRIS di meja" dan tombol "Konfirmasi Pembayaran Diterima"
+- [ ] Toast "Stok [Nama Bahan] tidak mencukupi" saat bayar
+- [ ] Struk Tunai terakhir, struk QRIS, dan struk lama (tanpa uang diterima/kembalian)
+- [ ] Tabel `transaksi`, `detail_transaksi`, dan `bahan_baku` sebelum dan sesudah transaksi (phpMyAdmin)
+- [ ] Coding TransaksiController (`simpanTransaksi()`) dan ValidasiStokController
 
 ### Skenario black box Sprint 2 (rincian di `docs/PENGUJIAN.md`, diisi saat S2-03)
 | No | Skenario | Hasil yang diharapkan | Status |
