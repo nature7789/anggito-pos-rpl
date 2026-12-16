@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BahanBakuController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\ResepController;
+use App\Http\Controllers\TransaksiController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -27,6 +28,30 @@ Route::middleware('auth')->group(function () {
     Route::view('/kasir/dashboard', 'dashboard.kasir')
         ->middleware('role:kasir')
         ->name('kasir.dashboard');
+
+    // Mengelola Transaksi Penjualan (SCP-002): Kasir dan Admin/Pemilik
+    Route::prefix('transaksi')->middleware('role:kasir,admin')->name('transaksi.')->group(function () {
+        Route::get('/', [TransaksiController::class, 'index'])->name('index');
+        Route::post('keranjang/{idMenu}', [TransaksiController::class, 'tambahKeKeranjang'])
+            ->whereNumber('idMenu')
+            ->name('keranjang.tambah');
+        // {kunci} = baris keranjang (menu + catatan), mis. "12-3f9a1c0b"
+        Route::patch('keranjang/{kunci}', [TransaksiController::class, 'ubahJumlah'])
+            ->where('kunci', '[0-9]+-[a-f0-9]{8}')
+            ->name('keranjang.ubah');
+        Route::delete('keranjang/{kunci}', [TransaksiController::class, 'hapusDariKeranjang'])
+            ->where('kunci', '[0-9]+-[a-f0-9]{8}')
+            ->name('keranjang.hapus');
+
+        // Pembayaran (class diagram 4.5.2.2, sequence 4.6.2)
+        Route::post('tunai', [TransaksiController::class, 'prosesTunai'])->name('tunai');
+        Route::post('qris', [TransaksiController::class, 'prosesQRIS'])->name('qris');
+        Route::post('qris/konfirmasi', [TransaksiController::class, 'konfirmasiQRIS'])->name('qris.konfirmasi');
+        Route::post('batal', [TransaksiController::class, 'batalkanPembayaran'])->name('batal');
+
+        // Struk digital (PembayaranView::tampilkanStruk); struk lama bisa dibuka Kasir dan Admin
+        Route::get('{id}/struk', [TransaksiController::class, 'struk'])->whereNumber('id')->name('struk');
+    });
 
     // Fitur khusus Admin
     Route::prefix('admin')->middleware('role:admin')->group(function () {

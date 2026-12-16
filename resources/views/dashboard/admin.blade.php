@@ -17,6 +17,7 @@
         @php
             // Tautan cepat: hanya fitur yang route-nya sudah ada
             $tautanCepat = collect([
+                ['route' => 'transaksi.index', 'ikon' => 'shopping-cart', 'teks' => 'Transaksi Penjualan'],
                 ['route' => 'menu.index', 'ikon' => 'coffee', 'teks' => 'Kelola Data Menu'],
                 ['route' => 'bahan-baku.index', 'ikon' => 'package', 'teks' => 'Kelola Data Bahan Baku & Resep'],
             ])->filter(fn ($tautan) => Route::has($tautan['route']));

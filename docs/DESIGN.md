@@ -119,6 +119,8 @@ Format uang: `Rp 15.000` (titik pemisah ribuan, tanpa desimal).
   Kasir Sprint 1: Dashboard. (Menu lain ditambahkan pada sprint terkait, bukan sekarang.)
   Admin Sprint 2 (S2-01): + "Kelola Data Bahan Baku & Resep" (ikon `package`), aktif juga
   saat membuka halaman Mapping Resep.
+  Sprint 2 (S2-02): Admin dan Kasir + "Transaksi Penjualan" (ikon `shopping-cart`, tepat di bawah
+  Dashboard), aktif juga saat membuka struk. Kedua dashboard punya kartu tautan cepat ke POS.
 - Bagian bawah sidebar: chip pengguna (avatar inisial dalam lingkaran `primary-soft`,
   nama, role) dan tombol Logout bergaya outline.
 - Topbar: putih transparan, judul halaman di kiri, tanggal hari ini di kanan.
@@ -158,10 +160,31 @@ kanan input Nama Menu, Kategori (select), Harga (prefix "Rp"), Status (segmented
 Tombol kanan bawah: "Batal" (outline) dan "Simpan" (`primary`).
 Pesan validasi tampil di bawah input terkait (teks `danger` 13px) dan toast error.
 
-### 3.6 Gaya Sprint 2: halaman POS (dibuat di S2-02)
-Halaman POS: grid kartu menu bergambar di kiri (3–4 kolom), panel keranjang putih menempel di
-kanan dengan total besar dan tombol **Bayar** `primary` besar. Menu habis: kartu redup + badge
-"Habis" `danger`.
+### 3.6 Transaksi Penjualan (S2-02)
+- **Halaman POS**: grid kartu menu bergambar di kiri (2–4 kolom), panel keranjang putih menempel
+  di kanan (lebar 360px) dengan total besar dan tombol **Bayar** `primary` lg lebar penuh
+  (nonaktif jika keranjang kosong). Menu habis: kartu redup + grayscale + badge "Habis" `danger`,
+  tidak bisa diklik. Kosong: ikon `coffee`, "Belum ada menu aktif".
+- **Modal Tambah Pesanan**: nama dan harga menu, input Jumlah dan Catatan (opsional, placeholder
+  "misal: kurang gula"), tombol "Batal" (outline) dan "Tambah Pesanan" (`primary`, ikon `plus`).
+- **Baris keranjang**: nama menu, catatan miring `muted` ("Catatan: ..."), subtotal; tombol ikon
+  − / + (`outline`), jumlah, "× harga", tombol ikon Hapus (`outline-danger`). Hapus dan − saat
+  jumlah 1 membuka `x-modal` "Hapus dari Keranjang". Kosong: "Keranjang masih kosong".
+- **Modal Pembayaran** (overlay tidak menutup modal; tutup lewat "Batal"): judul "Pembayaran",
+  ringkasan item di kotak `surface-alt` + total besar; pilihan metode dua tombol besar "Tunai"
+  (ikon `banknote`) dan "QRIS" (ikon `qr-code`), yang terpilih `primary-soft`/`primary`.
+  - Tunai: input "Uang Diterima" (prefix "Rp"); pratinjau "Uang kurang Rp [X]" (`danger`),
+    "Uang Pas, tidak ada kembalian" (`sage-dark`), atau "Kembalian" + nominal besar; tombol
+    `ghost` "Uang kembalian tidak tersedia" → kotak peringatan `warning-soft` + tombol
+    `outline-primary` "Beralih ke QRIS". Tombol "Batal" (outline) dan "Proses Pembayaran"
+    (`primary` lg).
+  - QRIS: kotak berisi ikon `qr-code`, "Silakan scan QRIS di meja"; tombol "Batal" dan
+    "Konfirmasi Pembayaran Diterima" (`primary` lg).
+- **Struk** (`/transaksi/{id}/struk`): kartu putih maks 448px di tengah, bagian dipisah garis
+  putus-putus `line`: "Spera Coffee" + "Tambak Boyo, Condong Catur"; No. Transaksi "#id",
+  Tanggal (dd/mm/yyyy HH:mm), Kasir; daftar item (nama, subtotal, "jumlah × harga", catatan);
+  Total besar, Metode Pembayaran, dan untuk Tunai terakhir Uang Diterima + Kembalian.
+  Di bawah kartu tombol `primary` lg "Transaksi Baru" (ikon `plus`). Tanpa tombol cetak.
 
 ### 3.7 Kelola Data Bahan Baku (S2-01)
 - Header kanan: tombol `outline` "Mapping Resep" (ikon `book-open`) dan tombol `primary`
@@ -202,14 +225,15 @@ kanan dengan total besar dan tombol **Bayar** `primary` besar. Menu habis: kartu
 | `x-badge` | aktif (sage/sage-dark), hidden (latar `hidden` 20% / teks `ink`), habis (danger-soft/danger), menipis (warning-soft/warning), info (primary-soft/primary) | radius penuh, 12px medium, padding 4×10px |
 | `x-input`, `x-select` | default, error | tinggi 44px, radius 12px, latar `surface-alt`, garis `line`, focus garis `primary` |
 | `x-toast` | sukses, error, peringatan | **pojok kanan atas**, lebar 360px, ikon + pesan, tutup otomatis 4 detik, bisa ditutup manual (Alpine.js). Dipicu dari session flash `success` / `error` / `warning` |
-| `x-modal` | konfirmasi hapus | overlay `ink` 40%, kartu putih radius 20px, ikon peringatan `danger`, judul dan teks diatur lewat prop `judul`/`pesan` (default "Hapus Menu" / "Yakin ingin menghapus menu ini?"; juga "Hapus Bahan Baku" / "Yakin ingin menghapus bahan baku ini?" dan "Hapus Resep" / "Yakin ingin menghapus resep menu ini?"), tombol "Batal" dan "Hapus" (danger). Tombol pembuka harus berada di dalam elemen ber-`x-data` |
+| `x-modal` | konfirmasi hapus | overlay `ink` 40%, kartu putih radius 20px, ikon peringatan `danger`, judul dan teks diatur lewat prop `judul`/`pesan` (default "Hapus Menu" / "Yakin ingin menghapus menu ini?"; juga "Hapus Bahan Baku" / "Yakin ingin menghapus bahan baku ini?" dan "Hapus Resep" / "Yakin ingin menghapus resep menu ini?", dan "Hapus dari Keranjang" / "Hapus [Nama Menu] dari keranjang?"), tombol "Batal" dan "Hapus" (danger). Pesan boleh dikirim lewat event `$dispatch('buka-modal-hapus', { action, pesan })` dan selalu ditampilkan dengan `x-text`. Tombol pembuka harus berada di dalam elemen ber-`x-data` |
 
 ## 5. Ikon (Lucide)
 Dashboard `layout-dashboard`, Kelola Data Menu `coffee`, Logout `log-out`, Tambah `plus`,
 Ubah `pencil`, Hapus `trash-2`, Sukses `circle-check`, Error `circle-x`, Peringatan
 `triangle-alert`, Gambar kosong `image`, Tutup toast `x`, Tampilkan password `eye`,
 Sembunyikan password `eye-off`, Kelola Data Bahan Baku & Resep `package`, Mapping Resep
-`book-open`. Ukuran 18–20px (ikon tutup toast 16px), stroke 1.75.
+`book-open`, Transaksi Penjualan / Keranjang `shopping-cart`, Kurangi jumlah `minus`,
+Tunai `banknote`, QRIS `qr-code`. Ukuran 18–20px (ikon tutup toast 16px), stroke 1.75.
 Ikon dipasang sekali saat halaman dimuat, sehingga elemen yang dibuat Alpine belakangan
 (mis. baris baru di form resep) memakai tombol teks, bukan ikon.
 

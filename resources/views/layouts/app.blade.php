@@ -34,6 +34,10 @@
                         <x-sidebar-link :href="route('admin.dashboard')" ikon="layout-dashboard"
                             :aktif="request()->routeIs('admin.dashboard')">Dashboard</x-sidebar-link>
                     @endif
+                    @if (Route::has('transaksi.index'))
+                        <x-sidebar-link :href="route('transaksi.index')" ikon="shopping-cart"
+                            :aktif="request()->routeIs('transaksi.*')">Transaksi Penjualan</x-sidebar-link>
+                    @endif
                     @if (Route::has('menu.index'))
                         <x-sidebar-link :href="route('menu.index')" ikon="coffee"
                             :aktif="request()->routeIs('menu.*')">Kelola Data Menu</x-sidebar-link>
@@ -46,6 +50,10 @@
                     @if (Route::has('kasir.dashboard'))
                         <x-sidebar-link :href="route('kasir.dashboard')" ikon="layout-dashboard"
                             :aktif="request()->routeIs('kasir.dashboard')">Dashboard</x-sidebar-link>
+                    @endif
+                    @if (Route::has('transaksi.index'))
+                        <x-sidebar-link :href="route('transaksi.index')" ikon="shopping-cart"
+                            :aktif="request()->routeIs('transaksi.*')">Transaksi Penjualan</x-sidebar-link>
                     @endif
                 @endif
             </nav>
