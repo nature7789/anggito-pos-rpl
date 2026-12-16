@@ -145,7 +145,7 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 |---|---|---|---|---|---|
 | S2-01 | Kelola Data Bahan Baku & Resep: daftar bahan + stok, tambah/ubah, peringatan stok menipis, hapus dengan cek resep, daftar menu tanpa resep, simpan/ubah/hapus resep, data awal bahan baku dan resep | 4.1 SCP-004 a–f, 4.3.4, 4.4.4, 4.5.2.4, 4.6.4, 5.1.1 d, 6.1 d, 6.2 d | sprint2-bahan-baku | Selesai | 2026-12-16 |
 | S2-02 | Transaksi Penjualan: grid menu aktif, validasi stok + label "Habis", keranjang + catatan, total otomatis, bayar Tunai/QRIS, batal, simpan transaksi + kurangi stok otomatis, struk digital | 4.1 SCP-002 a–j, 4.3.2, 4.4.2, 4.5.2.2, 4.6.2, 5.1.1 b/e/f, 5.1.2.1 c/h, 6.1 b, 6.2 b | sprint2-transaksi | Selesai | 2026-12-16 |
-| S2-03 | Pengujian Sprint 2: feature test (white box + basis path) dan skenario black box SCP-004 dan SCP-002, termasuk uji manual Sprint 1 yang tertunda | Pertemuan 14 | sprint2-testing | Belum | |
+| S2-03 | Pengujian Sprint 2: feature test (white box + basis path) dan skenario black box SCP-004 dan SCP-002, termasuk uji manual Sprint 1 yang tertunda | Pertemuan 14 | sprint2-testing | Selesai (otomatis); uji manual menyusul | 2026-12-16 |
 
 ### Hasil test
 | Tanggal | Perintah | Hasil |
@@ -153,6 +153,7 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 2026-12-16 | `php artisan test` | S2-01: 190 test, 788 assertions, lulus (+92 test dari Sprint 1: bahan baku, model bahan baku, resep, model resep, seeder); `npm run build` berhasil |
 | 2026-12-16 | `php artisan test` | S2-02 tahap 1 (POS, label Habis, keranjang): 246 test, 993 assertions, lulus |
 | 2026-12-16 | `php artisan test` | S2-02 tahap 2 (pembayaran Tunai/QRIS, simpan transaksi, struk): 278 test, 1149 assertions, lulus (+32 test `PembayaranTest`); `npm run build` berhasil; cek browser oleh Ridho sesuai (stok setelah 1 Aren Latte: Biji Kopi 9982, Susu UHT 19966, Creamer 5991,92, SKM 5438,95, Sirup Gula Aren 2983, Cup 999) |
+| 2026-12-16 | `php artisan test` | S2-03: 283 test, 1162 assertions, lulus (+5 test: basis path validasiStok jalur 7–9, simpanTransaksi jalur 1, nama bahan berisi HTML) |
 
 ### File S2-01
 `BahanBakuController`, `ResepController`, model `BahanBaku` dan `Resep` (baru), `Menu` (relasi `resep()` dan `getMenuTanpaResep()`),
@@ -188,10 +189,16 @@ test `TransaksiTest`, `TransaksiModelTest`, `ValidasiStokTest`, `PembayaranTest`
 - [ ] Struk Tunai terakhir, struk QRIS, dan struk lama (tanpa uang diterima/kembalian)
 - [ ] Tabel `transaksi`, `detail_transaksi`, dan `bahan_baku` sebelum dan sesudah transaksi (phpMyAdmin)
 - [ ] Coding TransaksiController (`simpanTransaksi()`) dan ValidasiStokController
+- [ ] Hasil `php artisan test --testdox` (Sprint 2)
+- [ ] Uji manual Sprint 2 sesuai `docs/PENGUJIAN.md` Sprint 2 bagian 3.4
 
-### Skenario black box Sprint 2 (rincian di `docs/PENGUJIAN.md`, diisi saat S2-03)
+### Skenario black box Sprint 2 (rincian di `docs/PENGUJIAN.md` bagian Sprint 2)
 | No | Skenario | Hasil yang diharapkan | Status |
 |---|---|---|---|
+| 1 | SCP-004: BB-B01–B28 (28 skenario) | Sesuai SRS 6.1 d / 6.2 d (`docs/PENGUJIAN.md` Sprint 2 2.5) | 27 lulus otomatis; 22 menunggu uji manual (1 di antaranya manual saja) |
+| 2 | SCP-002: BB-T01–T33 (33 skenario) | Sesuai SRS 6.1 b / 6.2 b (`docs/PENGUJIAN.md` Sprint 2 2.6) | 31 lulus otomatis; 25 menunggu uji manual (2 di antaranya manual saja) |
+| 3 | Non-fungsional: BB-N04–N05 (2 skenario) | SRS 5.1.2 c, tampilan tablet (`docs/PENGUJIAN.md` Sprint 2 2.7) | 2 menunggu uji manual |
+| 4 | White box basis path: `validasiStok()` V(G)=9, `simpanTransaksi()` V(G)=4 | Semua jalur independen teruji (`docs/PENGUJIAN.md` Sprint 2 1.2) | 13/13 jalur lulus |
 
 Catatan deviasi Sprint 2 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No 37).
 

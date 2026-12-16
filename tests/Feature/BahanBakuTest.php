@@ -210,6 +210,20 @@ class BahanBakuTest extends TestCase
 
     // ---------- Tambah bahan baku ----------
 
+    public function test_nama_bahan_berisi_kode_html_tampil_sebagai_teks(): void
+    {
+        $nama = '<script>alert(1)</script>';
+
+        $this->kirimTambah($this->dataValid(['nama_bahan' => $nama, 'stok' => 10, 'stok_minimum' => 100]))
+            ->assertSessionHas('warning', "Stok {$nama} menipis, segera belanja!");
+
+        // Daftar dan toast peringatan menampilkan nama sebagai teks, bukan tag HTML
+        $this->actingAs($this->admin)->get(route('bahan-baku.index'))
+            ->assertOk()
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee($nama, false);
+    }
+
     public function test_tambah_bahan_baku_berhasil(): void
     {
         $this->kirimTambah($this->dataValid())
