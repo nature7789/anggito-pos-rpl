@@ -124,6 +124,40 @@ class ValidasiStokTest extends TestCase
         $this->assertTrue($this->validasi()->validasiStok($this->americano->id_menu, 5));
     }
 
+    // Basis path validasiStok() jalur 7: bahan pertama (Biji Kopi) lolos, loop berlanjut, bahan kedua (Susu UHT) kurang
+    public function test_bahan_kedua_kurang_setelah_bahan_pertama_cukup(): void
+    {
+        $this->susu->update(['stok' => 8]);
+        $validasi = $this->validasi();
+
+        // Aren Latte 1 porsi: kopi 18 dari 100 (cukup), susu 8,08 dari 8 (kurang)
+        $this->assertFalse($validasi->validasiStok($this->aren->id_menu, 1));
+        $this->assertSame('Susu UHT', $validasi->getBahanKurang());
+    }
+
+    // Basis path validasiStok() jalur 8: bahan menu lain yang tidak dipakai menu ini tidak ikut dihitung
+    public function test_bahan_menu_lain_yang_tidak_dipakai_menu_ini_diabaikan(): void
+    {
+        // Aren Latte di keranjang memakai susu yang stoknya 0, tetapi Americano tidak memakai susu
+        $this->susu->update(['stok' => 0]);
+        session()->put('keranjang', ['a' => $this->baris($this->aren, 1)]);
+
+        // Kopi: 1 Aren (18) + 4 Americano (72) = 90 dari 100 → cukup
+        $validasi = $this->validasi();
+        $this->assertTrue($validasi->validasiStok($this->americano->id_menu, 4));
+        $this->assertNull($validasi->getBahanKurang());
+    }
+
+    // Basis path validasiStok() jalur 9: menu lain di keranjang tanpa resep tidak menambah kebutuhan
+    public function test_menu_lain_tanpa_resep_di_keranjang_tidak_menambah_kebutuhan(): void
+    {
+        $menuTanpaResep = $this->buatMenu('Menu Baru', []);
+        session()->put('keranjang', ['a' => $this->baris($menuTanpaResep, 3)]);
+
+        // Americano 5 porsi = 90 dari 100 gram kopi → cukup
+        $this->assertTrue($this->validasi()->validasiStok($this->americano->id_menu, 5));
+    }
+
     private function baris(Menu $menu, int $jumlah, ?string $catatan = null): array
     {
         return ['id_menu' => $menu->id_menu, 'jumlah' => $jumlah, 'catatan' => $catatan];

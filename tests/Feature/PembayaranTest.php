@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\TransaksiController;
 use App\Models\BahanBaku;
 use App\Models\DetailTransaksi;
 use App\Models\KategoriMenu;
@@ -12,6 +13,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 /**
@@ -502,6 +504,30 @@ class PembayaranTest extends TestCase
         $this->tambah($this->americano, 1);
 
         $this->bayarTunai(15000)->assertSessionMissing('warning');
+    }
+
+    // ---------- Basis path simpanTransaksi() ----------
+
+    // Jalur 1: metode di session bukan Tunai/QRIS → 422, tidak ada yang tersimpan.
+    // Tidak bisa dicapai lewat route (prosesTunai selalu mengisi Tunai, konfirmasiQRIS mengecek QRIS),
+    // jadi method privat dipanggil langsung lewat ReflectionMethod.
+    public function test_simpan_transaksi_tanpa_metode_valid_ditolak(): void
+    {
+        $this->tambah($this->americano, 1);
+        session()->put('metode_pembayaran', 'Transfer');
+
+        $simpanTransaksi = new \ReflectionMethod(TransaksiController::class, 'simpanTransaksi');
+
+        try {
+            $simpanTransaksi->invoke(app(TransaksiController::class));
+            $this->fail('simpanTransaksi() seharusnya menolak metode yang tidak valid');
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->getStatusCode());
+        }
+
+        $this->assertSame(0, Transaksi::count());
+        $this->assertSame('1000.00', $this->stok($this->kopi));
+        $this->assertCount(1, session('keranjang'));
     }
 
     // ---------- Model ----------
