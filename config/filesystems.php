@@ -38,10 +38,14 @@ return [
             'report' => false,
         ],
 
+        // Di hosting tanpa storage:link, FILESYSTEM_PUBLIC_ROOT=uploads membuat file
+        // disimpan langsung di folder publik (htdocs/uploads). Jika kosong: perilaku standar.
         'public' => [
             'driver' => 'local',
-            'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'root' => env('FILESYSTEM_PUBLIC_ROOT')
+                ? public_path(env('FILESYSTEM_PUBLIC_ROOT'))
+                : storage_path('app/public'),
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/'.(env('FILESYSTEM_PUBLIC_ROOT') ?: 'storage'),
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
