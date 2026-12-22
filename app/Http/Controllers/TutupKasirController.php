@@ -66,10 +66,11 @@ class TutupKasirController extends Controller
                 ->with('warning', 'Tutup kasir hari ini sudah dilakukan');
         }
 
-        // SRS 6.2 e.1: uang fisik wajib diisi dan berupa angka (bulat, tidak negatif)
+        // SRS 6.2 e.1: uang fisik wajib diisi dan berupa angka (bulat, tidak negatif).
+        // Batas atas = batas kolom selisih (INT bertanda), agar selisih selalu muat
         $pesanAngka = 'Uang fisik harus berupa angka';
         $request->validate([
-            'uang_fisik' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'uang_fisik' => ['required', 'integer', 'min:0', 'max:2147483647'],
         ], [
             'uang_fisik.required' => 'Uang fisik wajib diisi',
             'uang_fisik.integer' => $pesanAngka,
