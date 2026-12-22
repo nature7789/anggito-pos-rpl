@@ -3,7 +3,7 @@
 Dokumen pelacakan pengerjaan. Diperbarui setelah setiap tugas selesai dan disetujui Ridho.
 Isi dokumen ini menjadi bahan laporan RPL: Sprint Planning, Implementasi Sprint, dan Review Sprint.
 
-**Sprint aktif: SPRINT 2 — Mengelola Data Bahan Baku & Resep (SCP-004) dan Mengelola Transaksi Penjualan (SCP-002)**
+**Sprint aktif: SPRINT 3 — Mengelola Laporan & Keuangan (SCP-005)**
 
 Status: `Belum` · `Dikerjakan` · `Selesai`
 
@@ -115,6 +115,15 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 70 | "Uang kembalian tidak tersedia" (use case 4.3.2 langkah 5) | Peringatan + opsi pembayaran alternatif | Tombol "Uang kembalian tidak tersedia" hanya muncul jika ada kembalian; menampilkan peringatan + tombol "Beralih ke QRIS"; tidak disimpan | Keputusan Ridho | Catatan |
 | 71 | Isi struk (SCP-002 j) | Struk digital di layar | "Spera Coffee", "Tambak Boyo, Condong Catur", "#" + id, tanggal-jam, nama kasir, item (jumlah × harga, catatan, subtotal), total, metode; Tunai terakhir + uang diterima dan kembalian; tanpa tombol cetak; tombol "Transaksi Baru". Tidak ada peringatan stok menipis setelah transaksi | SRS 2.5 e: struk digital; peringatan menipis milik SCP-004 | Catatan |
 | 72 | Ikon (DESIGN 5) | — | + `banknote` (Tunai), `qr-code` (QRIS) | Pilihan metode di modal Pembayaran | DESIGN disesuaikan |
+| 73 | Total kas tutup kasir (SCP-005 a) | Total uang tunai yang seharusnya ada di laci | (S3-01) `Transaksi::getTotalTunai(tanggal)` = jumlah `total` transaksi Tunai pada tanggal itu; tanpa modal awal laci; QRIS tidak dihitung | SRS tidak menyebut modal awal | Catatan |
+| 74 | Tutup kasir dua kali (keputusan C1 a) | Tidak diatur | Satu tutup kasir per tanggal (dicek di controller, tanpa unique index); simpan kedua ditolak dengan toast kuning "Tutup kasir hari ini sudah dilakukan"; halaman menampilkan data tersimpan tanpa form. Transaksi Tunai setelah tutup kasir di hari yang sama tidak ikut terhitung | SRS: "tutup kasir harian"; `getByTanggal(tanggal)` mengembalikan satu data | Penambahan pesan; catatan |
+| 75 | Pencatatan anomali (SRS 5.1.3 f, keputusan C2 a) | "Sistem catat sebagai anomali untuk audit" | ERD tidak punya kolom anomali, jadi tidak diubah. `catatAnomali()` menulis `Log::warning` "Anomali tutup kasir: selisih lebih dari 10%" (tanggal, id_user, total_kas, uang_fisik, selisih, keterangan) ke `storage/logs/laravel.log`, hanya setelah keterangan lolos validasi. `LOG_LEVEL=warning` di `deploy-template/.env.production.example`; `.env` hosting diubah manual (DEPLOY.md 8) | Jejak audit tanpa mengubah ERD | Catatan |
+| 76 | Batas 10% (SRS 6.1 e.2, keputusan C3 a) | "Selisih lebih dari 10% dari total kas" | `abs(selisih) × 10 > total_kas` (bilangan bulat, tanpa pembagian). Tepat 10% bukan anomali; total kas 0 dengan selisih ≠ 0 termasuk anomali | Menghindari pembagian nol dan pembulatan float | Catatan |
+| 77 | Pesan tutup kasir (SRS 6.2 e.1–2) | Tanpa teks pesan | "Uang fisik wajib diisi", "Uang fisik harus berupa angka" (bilangan bulat 0–4.294.967.295), "Keterangan wajib diisi karena selisih lebih dari 10%", "Keterangan maksimal 16.000 karakter" | Setiap validasi butuh pesan; batas 16.000 karakter (× 4 byte utf8mb4 < 65.535 byte kolom `text`) mencegah error database (keputusan Ridho) | Penambahan pesan; PRD 6.5 disesuaikan |
+| 78 | Sequence 4.6.5 | `hitungSelisih(uangFisik)` → `tampilkanSelisih()` dipanggil sebelum Simpan | `tampilkanSelisih()` dan `tampilkanPeringatanAnomali()` berupa pratinjau Alpine saat uang fisik diketik; server menghitung ulang `hitungSelisih()` dan `cekSelisihBesar()` di `simpan(request)`; total_kas, selisih, dan tanggal dari form diabaikan | Pola sama dengan No 63; nilai resmi tetap dari server | Sequence 4.6.5 disesuaikan saat revisi SRS |
+| 79 | Route dan atribut TutupKasirController | Tidak diatur | `GET /admin/tutup-kasir` → `index()`, `POST /admin/tutup-kasir` → `simpan(request)` (role admin). `hitungTotalTunaiIdeal()` dan `hitungSelisih()` public tanpa route. Atribut privat tambahan `$totalKas` dan `$tutupKasir`, karena `cekSelisihBesar(selisih)` dan `catatAnomali()` tidak punya parameter total kas/data | Signature sama dengan class diagram 4.5.2.5 | Catatan (atribut tambahan) |
+| 80 | Tampilan tutup kasir | — | Item sidebar Admin "Tutup Kasir" (ikon `wallet`); textarea Keterangan memakai gaya `x-input`; selisih ditampilkan "Lebih Rp X" / "Kurang Rp X" / "Pas, tidak ada selisih" (Over/Short di use case 4.3.5) | SRS 5.1.1 c memakai istilah "Tutup Kasir" | DESIGN 3.1, 3.9, dan 5 disesuaikan |
+| 81 | `TutupKasir::isAnomali(): bool` | Tidak ada di class diagram 4.5.2.5 | Function tambahan di model, rumus sama dengan No 76, dipakai untuk badge "Anomali" dan kotak merah pada data tersimpan | Status anomali dihitung dari data tersimpan (No 75); `cekSelisihBesar()` privat di controller (keputusan Ridho) | Catatan (function tambahan) |
 
 ### Daftar screenshot untuk laporan RPL
 - [ ] Struktur folder project dan `.env` (tanpa password)
@@ -202,8 +211,38 @@ test `TransaksiTest`, `TransaksiModelTest`, `ValidasiStokTest`, `PembayaranTest`
 
 Catatan deviasi Sprint 2 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No 37).
 
-## Sprint 3 (belum aktif)
-SCP-005 Laporan & Keuangan.
+## Sprint 3
+
+| ID | Tugas | Acuan SRS | Branch | Status | Tanggal selesai |
+|---|---|---|---|---|---|
+| S3-01 | Tutup Kasir: total tunai ideal, input uang fisik, selisih otomatis, keterangan wajib dan anomali jika > 10% | 4.1 SCP-005 a–b, 4.3.5, 4.5.2.5, 4.6.5, 5.1.3 f, 6.1 e, 6.2 e | sprint3-tutup-kasir | Selesai | 2026-12-22 |
+| S3-02 | Pengeluaran Operasional | 4.1 SCP-005 c, 4.3.5, 6.1 e.3–4, 6.2 e.3 | sprint3-pengeluaran | Belum | |
+| S3-03 | Dashboard, Laba Rugi, Ekspor PDF | 4.1 SCP-005 d–f, 4.3.5, 5.1.2.1 d, 6.1 e.5, 6.2 e.4 | sprint3-laporan | Belum | |
+| S3-04 | Pengujian Sprint 3 | Pertemuan 14 | sprint3-testing | Belum | |
+
+### Hasil test
+| Tanggal | Perintah | Hasil |
+|---|---|---|
+| 2026-12-22 | `php artisan test` | S3-01: 317 test, 1271 assertions, lulus (+34 test: `TutupKasirTest`, `TutupKasirModelTest`); `npm run build` berhasil; cek browser oleh Ridho sesuai |
+
+### File S3-01
+`TutupKasirController`, model `TutupKasir` (baru), `Transaksi` (`getTotalTunai()`), `User` (relasi `tutupKasir()`),
+view `tutup-kasir/index`, sidebar `layouts/app`, `resources/js/app.js` (ikon `wallet`), `routes/web.php`,
+test `TutupKasirTest`, `TutupKasirModelTest`, `deploy-template/.env.production.example` (`LOG_LEVEL=warning`),
+`docs/DEPLOY.md` (bagian 8 langkah 5). Deviasi: No 73–81.
+
+### Daftar screenshot Sprint 3
+- [ ] Halaman Tutup Kasir: form kosong dengan Total Tunai Seharusnya
+- [ ] Pratinjau selisih (Lebih / Kurang / Pas)
+- [ ] Peringatan merah selisih > 10% dan error "Keterangan wajib diisi karena selisih lebih dari 10%"
+- [ ] Toast "Tutup kasir berhasil disimpan"
+- [ ] Data tutup kasir tersimpan dengan badge "Anomali"
+- [ ] Baris "Anomali tutup kasir" di `storage/logs/laravel.log`
+- [ ] Isi tabel `tutup_kasir` di phpMyAdmin
+- [ ] Halaman 403 saat Kasir membuka `/admin/tutup-kasir`
+- [ ] Coding TutupKasirController dan model TutupKasir
+
+Catatan deviasi Sprint 3 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No 73).
 
 ## Sprint 4 (belum aktif)
 Pengujian menyeluruh white box dan black box, perbaikan.

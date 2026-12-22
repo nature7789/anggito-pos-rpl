@@ -62,4 +62,10 @@ class User extends Authenticatable
     {
         return $this->hasMany(Transaksi::class, 'id_user', 'id_user');
     }
+
+    // Relasi: satu pengguna (admin) melakukan banyak tutup kasir
+    public function tutupKasir(): HasMany
+    {
+        return $this->hasMany(TutupKasir::class, 'id_user', 'id_user');
+    }
 }
