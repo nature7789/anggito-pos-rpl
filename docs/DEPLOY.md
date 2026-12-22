@@ -220,8 +220,18 @@ dan `fileinfo` aktif. **Hapus `cek.php` segera setelah dicek.**
    `app_spera/bootstrap/cache/packages.php` + `services.php`. Folder `storage/fonts` **tidak
    perlu** dibuat: PDF memakai font bawaan Helvetica dan dompdf hanya menulis cache font jika
    foldernya sudah ada.
-   **Sebelum hosting diperbarui**, kerjakan dulu tugas "Perbarui paket lama hasil composer audit"
-   (PROGRESS Sprint 3).
+   **Paket hasil composer audit sudah diperbarui (S3-05, 2026-12-22):** 9 paket naik versi
+   minor/patch (guzzlehttp/guzzle 8.8.1, guzzlehttp/psr7 3.7.0, league/commonmark 2.11.1,
+   symfony/error-handler, http-foundation, http-kernel, mailer, mime, routing v7.4.27);
+   `composer audit` bersih; versi cocok untuk PHP 8.3 (lokal) dan 8.4 (hosting). Setelah
+   `scripts\build-deploy.ps1`, unggah ulang:
+   - `app_spera/vendor/` (minimal folder `guzzlehttp/guzzle`, `guzzlehttp/psr7`,
+     `league/commonmark`, `symfony/error-handler`, `symfony/http-foundation`, `symfony/http-kernel`,
+     `symfony/mailer`, `symfony/mime`, `symfony/routing`, dan `vendor/composer/`; lebih aman
+     seluruh `vendor/`);
+   - `app_spera/bootstrap/cache/packages.php` + `services.php` dan `app_spera/composer.lock`;
+   - `app_spera/app/Http/Controllers/TutupKasirController.php` (perbaikan Temuan T1, S3-06).
+   Tidak ada migration.
 7. Hapus isi `app_spera/storage/framework/views/` di server (jangan hapus foldernya)
    supaya tampilan lama tidak tersimpan di cache.
 8. Ulangi pengecekan di bagian 7. Tambahan Sprint 3: buka Laporan Laba Rugi, klik
