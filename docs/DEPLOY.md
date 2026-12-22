@@ -56,6 +56,10 @@ jadi perilaku lokal tetap seperti biasa (`storage/app/public` + `/storage`).
    - menampilkan jumlah file dan ukuran.
 3. Hasilnya ada di `deploy/htdocs/`. Folder `deploy/` tidak masuk git.
 
+> **Ekstensi zip PHP wajib aktif** (Laragon → menu → PHP → Extensions → zip, lalu restart
+> Laragon; cek dengan `php -m`). Tanpa zip, `composer install` di skrip mengambil paket lewat
+> git, sehingga `vendor/` membawa folder `.git` dan file test dan jumlah file membengkak.
+
 > Jangan menjalankan `php artisan config:cache` atau `route:cache` untuk hosting.
 > File cache itu menyimpan alamat `C:\laragon\...` yang tidak ada di hosting.
 
@@ -211,9 +215,17 @@ dan `fileinfo` aktif. **Hapus `cek.php` segera setelah dicek.**
    - di laptop: `deploy/htdocs/app_spera/.env` baris `LOG_LEVEL=error` → `LOG_LEVEL=warning`;
    - di hosting: unduh `app_spera/.env` lewat FileZilla, ubah baris yang sama, unggah lagi
      (hanya baris itu; `APP_KEY` jangan diubah).
-6. Hapus isi `app_spera/storage/framework/views/` di server (jangan hapus foldernya)
+6. **Sprint 3 (ekspor PDF, S3-03):** paket `barryvdh/laravel-dompdf` menambah ±322 file di
+   `vendor/` (lokal 8.960 → 9.282). Unggah ulang `app_spera/vendor/` **dan**
+   `app_spera/bootstrap/cache/packages.php` + `services.php`. Folder `storage/fonts` **tidak
+   perlu** dibuat: PDF memakai font bawaan Helvetica dan dompdf hanya menulis cache font jika
+   foldernya sudah ada.
+   **Sebelum hosting diperbarui**, kerjakan dulu tugas "Perbarui paket lama hasil composer audit"
+   (PROGRESS Sprint 3).
+7. Hapus isi `app_spera/storage/framework/views/` di server (jangan hapus foldernya)
    supaya tampilan lama tidak tersimpan di cache.
-7. Ulangi pengecekan di bagian 7.
+8. Ulangi pengecekan di bagian 7. Tambahan Sprint 3: buka Laporan Laba Rugi, klik
+   **Ekspor PDF**, dan pastikan PDF terunduh dalam waktu ≤ 3 detik (SRS 5.1.2.1 d).
 
 ---
 

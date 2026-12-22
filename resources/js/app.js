@@ -22,6 +22,8 @@ import {
     QrCode,
     Wallet,
     Receipt,
+    FileText,
+    FileDown,
 } from 'lucide';
 
 // Alpine.js untuk interaksi kecil (toast, modal, tampil/sembunyi password)
@@ -53,6 +55,8 @@ createIcons({
         QrCode,
         Wallet,
         Receipt,
+        FileText,
+        FileDown,
     },
     attrs: {
         'stroke-width': 1.75,

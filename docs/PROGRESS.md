@@ -130,6 +130,16 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 85 | Koreksi salah input pengeluaran | Class diagram tidak punya ubah/hapus; SRS hanya menyebut form | Tidak ada fitur koreksi (ubah/hapus) dan tidak ada daftar pengeluaran di halaman form; salah input diperbaiki pemilik langsung lewat phpMyAdmin (tabel `pengeluaran_operasional`). Pencegahan: kategori tanpa pilihan bawaan, tanggal otomatis hari ini dan tidak bisa melebihi hari ini, nominal dengan prefix "Rp" | Sesuai class diagram (pilihan 1 a dan 2 a, keputusan Ridho); data tetap terlihat di laporan S3-03 | Keterbatasan; diusulkan masuk revisi SRS |
 | 86 | Route dan tambahan PengeluaranController / PengeluaranOperasional | — | `GET /admin/pengeluaran/create` → `create()`, `POST /admin/pengeluaran` → `store(request)` (role admin), tanpa index/edit/update/destroy; atribut privat `$validator` (pola No 29); konstanta `PengeluaranOperasional::KATEGORI` dipakai validasi dan dropdown; relasi `user()` dan `User::pengeluaranOperasional()`; `id_user` dari pengguna login; tanggal tanpa batas bawah (pengeluaran hari sebelumnya boleh dicatat) | Satu sumber daftar kategori sesuai SRS 6.1 e.3 dan enum ERD (keputusan Ridho) | Catatan |
 | 87 | Tampilan pengeluaran | — | Item sidebar Admin "Pengeluaran Operasional" (ikon `receipt`, di bawah Tutup Kasir); setelah simpan form kembali kosong dengan tanggal hari ini; isian lama tetap setelah validasi gagal | Nama menu sesuai use case 4.3.5 | DESIGN 3.1, 3.10, dan 5 disesuaikan |
+| 88 | Parameter periode (S3-03, class diagram 4.5.2.5) | `getByPeriode(periode)`, `getTotal(periode)`, `hitungHPP(periode)`, `labaRugi(periode)`, `eksporPDF(periode)` | Model dan `hitung*` menerima `CarbonPeriod` (tanggal awal–akhir). `labaRugi`/`eksporPDF` menerima teks harian/mingguan/bulanan dari URL (`/admin/laporan/laba-rugi/{periode}`) + `?tanggal=Y-m-d`, diubah oleh helper `buatPeriode()` | Satu parameter berisi rentang tanggal | Catatan |
+| 89 | Periode laporan (SCP-005 e) | Harian/mingguan/bulanan | Ada tanggal acuan (maks hari ini, kosong = hari ini). Mingguan = Senin–Minggu, Bulanan = tanggal 1 s.d. akhir bulan. Periode tidak dikenal = harian. Tanggal salah: "Tanggal wajib diisi" / "Tanggal tidak boleh melebihi hari ini", diarahkan ke laporan hari ini | Laporan bulan lalu tetap bisa dibuka (pilihan 1 b, keputusan Ridho) | Penambahan pesan |
+| 90 | HPP (catatan sequence 4.6.5) | Takaran resep × harga_beli | Memakai resep dan harga beli **saat ini**; laporan periode lama ikut berubah jika harga beli atau resep berubah. Catatan "HPP dihitung dari resep dan harga beli saat ini." tampil di layar dan PDF | `detail_transaksi` tidak menyimpan HPP, ERD tetap (pilihan 2 a) | Diusulkan masuk revisi SRS (kolom HPP di detail_transaksi) |
+| 91 | Pembulatan HPP | Tidak diatur | Dihitung dalam seperseratus rupiah (bilangan bulat), dibulatkan sekali di total periode ke rupiah terdekat (,50 ke atas). 1 Aren Latte = 6.399,45 → 6.399 | Layar dan PDF selalu sama, tanpa selisih pembulatan float | PRD 8 No 3 terjawab |
+| 92 | Menu terjual tanpa resep | Tidak diatur | HPP menu itu 0 + peringatan kuning "HPP [Nama Menu] dihitung 0 karena belum memiliki resep" (nama digabung koma, urut abjad) di layar dan PDF | Pemilik tahu penyebab laba terlalu besar (pilihan 3 a) | Penambahan pesan |
+| 93 | Menu terlaris (SCP-005 d) | Tidak diatur jumlahnya | 5 menu hari ini menurut jumlah porsi; seri → nama menu A–Z; menu Hidden yang terjual ikut dihitung | Urutan tetap dan bisa dites (pilihan 5) | Catatan |
+| 94 | Periode tanpa transaksi (SRS 6.2 e.4) | Pesan "Belum ada data transaksi untuk periode ini" | Pesan + laporan tetap tampil (biaya operasional, laba minus, rincian pengeluaran). Dashboard: angka 0 + pesan. PDF selalu sama dengan layar | Pengeluaran adalah biaya nyata (pilihan 6 a) | Catatan |
+| 95 | Function dan atribut tambahan | — | `DetailTransaksi::getMenuTerjualTanpaResep(periode)`; helper privat `buatPeriode()`, `dataLaporan()`, `jenisPeriode()`, `tanggalAcuan()`, `DetailTransaksi::terjualDalamPeriode()`, `PengeluaranOperasional::dalamPeriode()`; konstanta `LaporanController::PERIODE`; atribut privat `$transaksi`, `$omzet`, `$hpp`, `$biayaOperasional` (dipakai ulang `hitungLabaBersih(periode)`) | Layar dan PDF memakai satu jalur hitung (`dataLaporan()`) | Catatan (function tambahan) |
+| 96 | Teks tambahan | — | "Tidak ada pengeluaran operasional pada periode ini"; "Laba Bersih = Omzet − HPP − Biaya Operasional. HPP dihitung dari resep dan harga beli saat ini."; "Dicetak: dd/mm/yyyy HH:mm WIB" (PDF) | Disetujui Ridho | Catatan |
+| 97 | Tampilan laporan dan PDF | — | DashboardView = `dashboard/admin` (DashboardAdminView); tanpa grafik (use case 4.3.5); sidebar "Laporan Laba Rugi" (`file-text`); tombol "Ekspor PDF" (`file-down`). PDF: `barryvdh/laravel-dompdf` ^3.1, A4, font bawaan Helvetica, teks ASCII ("-" bukan "−"), tanpa folder `storage/fonts`; nama file `laporan-laba-rugi-{periode}-{awal}[-sd-{akhir}].pdf` | Font bawaan PDF tanpa file font di hosting; Helvetica tidak punya "−" (U+2212) | DESIGN 3.1, 3.3, 3.11, dan 5 disesuaikan |
 
 ### Daftar screenshot untuk laporan RPL
 - [ ] Struktur folder project dan `.env` (tanpa password)
@@ -223,14 +233,17 @@ Catatan deviasi Sprint 2 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No
 |---|---|---|---|---|---|
 | S3-01 | Tutup Kasir: total tunai ideal, input uang fisik, selisih otomatis, keterangan wajib dan anomali jika > 10% | 4.1 SCP-005 a–b, 4.3.5, 4.5.2.5, 4.6.5, 5.1.3 f, 6.1 e, 6.2 e | sprint3-tutup-kasir | Selesai | 2026-12-22 |
 | S3-02 | Pengeluaran Operasional: form kategori, nominal, tanggal, keterangan + validasi | 4.1 SCP-005 c, 4.3.5, 4.5.2.5, 4.6.5, 6.1 e.3–4, 6.2 e.3 | sprint3-pengeluaran | Selesai | 2026-12-22 |
-| S3-03 | Dashboard, Laba Rugi, Ekspor PDF | 4.1 SCP-005 d–f, 4.3.5, 5.1.2.1 d, 6.1 e.5, 6.2 e.4 | sprint3-laporan | Belum | |
+| S3-03 | Dashboard, Laba Rugi, Ekspor PDF | 4.1 SCP-005 d–f, 4.3.5, 4.5.2.5, 4.6.5, 5.1.2.1 d, 6.1 e.5, 6.2 e.4 | sprint3-laporan | Selesai | 2026-12-22 |
 | S3-04 | Pengujian Sprint 3 | Pertemuan 14 | sprint3-testing | Belum | |
+| S3-05 | Perbarui paket lama hasil `composer audit` (27 advisory di 8 paket lama: guzzlehttp/guzzle, league/commonmark, symfony/error-handler, http-foundation, http-kernel, mailer, mime, routing; bukan dari paket dompdf). **Dikerjakan sebelum hosting diperbarui**, rencana dibuat terpisah | — (pemeliharaan) | (ditentukan saat rencana) | Belum | |
 
 ### Hasil test
 | Tanggal | Perintah | Hasil |
 |---|---|---|
 | 2026-12-22 | `php artisan test` | S3-01: 317 test, 1271 assertions, lulus (+34 test: `TutupKasirTest`, `TutupKasirModelTest`); `npm run build` berhasil; cek browser oleh Ridho sesuai |
 | 2026-12-22 | `php artisan test` | S3-02: 348 test, 1401 assertions, lulus (+31 test: `PengeluaranTest`, `PengeluaranModelTest`); `npm run build` berhasil; cek browser oleh Ridho sesuai |
+| 2026-12-22 | `php artisan test` | S3-03 tahap 1 (dashboard, laba rugi): 374 test, 1501 assertions, lulus; `npm run build` berhasil; cek browser oleh Ridho sesuai |
+| 2026-12-22 | `php artisan test` | S3-03 tahap 2 (ekspor PDF): 383 test, 1553 assertions, lulus (+35 test dari S3-02: `LaporanTest`, `LaporanModelTest`); ekspor PDF bulanan 880 transaksi + 60 pengeluaran 0,17–0,30 detik (SQLite test; batas SRS 5.1.2.1 d 3 detik); `npm run build` berhasil; cek browser oleh Ridho sesuai. `vendor/` 8.960 → 9.282 file (+322) |
 
 ### File S3-01
 `TutupKasirController`, model `TutupKasir` (baru), `Transaksi` (`getTotalTunai()`), `User` (relasi `tutupKasir()`),
@@ -242,6 +255,15 @@ test `TutupKasirTest`, `TutupKasirModelTest`, `deploy-template/.env.production.e
 `PengeluaranController`, model `PengeluaranOperasional` (baru), `User` (relasi `pengeluaranOperasional()`),
 view `pengeluaran/create`, sidebar `layouts/app`, `resources/js/app.js` (ikon `receipt`), `routes/web.php`,
 test `PengeluaranTest`, `PengeluaranModelTest`. Deviasi: No 82–87.
+
+### File S3-03
+`LaporanController` (baru), model `Transaksi` (`getByPeriode()`), `DetailTransaksi` (`hitungHPP()`,
+`getMenuTerlaris()`, `getMenuTerjualTanpaResep()`), `PengeluaranOperasional` (`getByPeriode()`, `getTotal()`),
+view `dashboard/admin`, `laporan/laba-rugi`, `laporan/pdf` (baru), sidebar `layouts/app`,
+`resources/js/app.js` (ikon `file-text`, `file-down`), `routes/web.php`, `composer.json` dan `composer.lock`
+(`barryvdh/laravel-dompdf` ^3.1: laravel-dompdf v3.1.2, dompdf v3.1.6, php-font-lib 1.0.2, php-svg-lib 1.0.2,
+masterminds/html5 2.13.0, sabberworm/php-css-parser v9.5.0; dipasang sebagai zip/dist),
+test `LaporanTest`, `LaporanModelTest`. Deviasi: No 88–97.
 
 ### Daftar screenshot Sprint 3
 - [ ] Halaman Tutup Kasir: form kosong dengan Total Tunai Seharusnya
@@ -259,6 +281,16 @@ test `PengeluaranTest`, `PengeluaranModelTest`. Deviasi: No 82–87.
 - [ ] Isi tabel `pengeluaran_operasional` di phpMyAdmin
 - [ ] Halaman 403 saat Kasir membuka `/admin/pengeluaran/create`
 - [ ] Coding PengeluaranController dan model PengeluaranOperasional
+- [ ] Dashboard Admin berisi data (omzet, jumlah transaksi, menu terlaris) dan dashboard kosong (angka 0 + pesan)
+- [ ] Laporan Laba Rugi Harian: 1 Aren Latte + pengeluaran Rp 5.000 → 19.000 / 6.399 / 5.000 / 7.601
+- [ ] Laporan Mingguan (Senin–Minggu) dan Bulanan dengan tanggal acuan bulan lalu
+- [ ] Laporan dengan laba minus ("−Rp X" merah)
+- [ ] Peringatan "HPP [Nama Menu] dihitung 0 karena belum memiliki resep"
+- [ ] Toast "Tanggal tidak boleh melebihi hari ini"
+- [ ] File PDF terbuka (harian dan bulanan, termasuk laba minus "-Rp X")
+- [ ] Halaman 403 saat Kasir membuka `/admin/laporan/laba-rugi`
+- [ ] Coding LaporanController dan `DetailTransaksi::hitungHPP()`
+- [ ] Hasil `php artisan test`
 
 Catatan deviasi Sprint 3 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No 73).
 

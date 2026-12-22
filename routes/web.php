@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BahanBakuController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PengeluaranController;
 use App\Http\Controllers\ResepController;
@@ -21,8 +22,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    // DashboardAdminView
-    Route::view('/admin/dashboard', 'dashboard.admin')
+    // DashboardAdminView / DashboardView: ringkasan omzet hari ini (SCP-005 d)
+    Route::get('/admin/dashboard', [LaporanController::class, 'dashboard'])
         ->middleware('role:admin')
         ->name('admin.dashboard');
 
@@ -88,5 +89,14 @@ Route::middleware('auth')->group(function () {
         // Pengeluaran Operasional (SCP-005 c): hanya form + simpan, sesuai class diagram 4.5.2.5
         Route::get('pengeluaran/create', [PengeluaranController::class, 'create'])->name('pengeluaran.create');
         Route::post('pengeluaran', [PengeluaranController::class, 'store'])->name('pengeluaran.store');
+
+        // Laporan Laba Rugi (SCP-005 e): {periode} = harian | mingguan | bulanan, ?tanggal=Y-m-d
+        Route::get('laporan/laba-rugi/{periode?}', [LaporanController::class, 'labaRugi'])
+            ->where('periode', '[a-z]+')
+            ->name('laporan.laba-rugi');
+        // Ekspor PDF (SCP-005 f), parameter sama dengan halaman laporan
+        Route::get('laporan/laba-rugi/{periode}/pdf', [LaporanController::class, 'eksporPDF'])
+            ->where('periode', '[a-z]+')
+            ->name('laporan.ekspor-pdf');
     });
 });
