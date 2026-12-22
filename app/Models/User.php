@@ -68,4 +68,10 @@ class User extends Authenticatable
     {
         return $this->hasMany(TutupKasir::class, 'id_user', 'id_user');
     }
+
+    // Relasi: satu pengguna (admin) mencatat banyak pengeluaran operasional
+    public function pengeluaranOperasional(): HasMany
+    {
+        return $this->hasMany(PengeluaranOperasional::class, 'id_user', 'id_user');
+    }
 }

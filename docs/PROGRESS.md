@@ -124,6 +124,12 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 79 | Route dan atribut TutupKasirController | Tidak diatur | `GET /admin/tutup-kasir` → `index()`, `POST /admin/tutup-kasir` → `simpan(request)` (role admin). `hitungTotalTunaiIdeal()` dan `hitungSelisih()` public tanpa route. Atribut privat tambahan `$totalKas` dan `$tutupKasir`, karena `cekSelisihBesar(selisih)` dan `catatAnomali()` tidak punya parameter total kas/data | Signature sama dengan class diagram 4.5.2.5 | Catatan (atribut tambahan) |
 | 80 | Tampilan tutup kasir | — | Item sidebar Admin "Tutup Kasir" (ikon `wallet`); textarea Keterangan memakai gaya `x-input`; selisih ditampilkan "Lebih Rp X" / "Kurang Rp X" / "Pas, tidak ada selisih" (Over/Short di use case 4.3.5) | SRS 5.1.1 c memakai istilah "Tutup Kasir" | DESIGN 3.1, 3.9, dan 5 disesuaikan |
 | 81 | `TutupKasir::isAnomali(): bool` | Tidak ada di class diagram 4.5.2.5 | Function tambahan di model, rumus sama dengan No 76, dipakai untuk badge "Anomali" dan kotak merah pada data tersimpan | Status anomali dihitung dari data tersimpan (No 75); `cekSelisihBesar()` privat di controller (keputusan Ridho) | Catatan (function tambahan) |
+| 82 | Nama input nominal (S3-02) | Atribut view `inputNominal`; use case 4.3.5: "Nominal" | Input form bernama `jumlah` (kolom ERD `pengeluaran_operasional.jumlah`) dengan label "Nominal"; atribut `inputNominal` = kolom `jumlah` | Nama kolom ERD tetap; istilah tampilan mengikuti use case | Catatan |
+| 83 | Pesan pengeluaran (SRS 6.2 e.3) | Hanya "Nominal harus berupa angka positif" | + "Kategori wajib dipilih", "Tanggal wajib diisi" (juga untuk format salah dan tanggal yang tidak ada, mis. 31/02), "Tanggal tidak boleh melebihi hari ini" (hari ini menurut WIB), "Keterangan maksimal 255 karakter" | Setiap validasi butuh pesan yang jelas (keputusan Ridho) | Penambahan pesan; PRD 6.6 disesuaikan |
+| 84 | `getByPeriode(periode)` dan `getTotal(periode)` (class diagram 4.5.2.5) | Ada di model PengeluaranOperasional | Belum dibuat di S3-02; dibuat di S3-03 | Bentuk "periode" (harian/mingguan/bulanan) ditentukan bersama laporan laba rugi (keputusan Ridho) | Dibuat di S3-03 |
+| 85 | Koreksi salah input pengeluaran | Class diagram tidak punya ubah/hapus; SRS hanya menyebut form | Tidak ada fitur koreksi (ubah/hapus) dan tidak ada daftar pengeluaran di halaman form; salah input diperbaiki pemilik langsung lewat phpMyAdmin (tabel `pengeluaran_operasional`). Pencegahan: kategori tanpa pilihan bawaan, tanggal otomatis hari ini dan tidak bisa melebihi hari ini, nominal dengan prefix "Rp" | Sesuai class diagram (pilihan 1 a dan 2 a, keputusan Ridho); data tetap terlihat di laporan S3-03 | Keterbatasan; diusulkan masuk revisi SRS |
+| 86 | Route dan tambahan PengeluaranController / PengeluaranOperasional | — | `GET /admin/pengeluaran/create` → `create()`, `POST /admin/pengeluaran` → `store(request)` (role admin), tanpa index/edit/update/destroy; atribut privat `$validator` (pola No 29); konstanta `PengeluaranOperasional::KATEGORI` dipakai validasi dan dropdown; relasi `user()` dan `User::pengeluaranOperasional()`; `id_user` dari pengguna login; tanggal tanpa batas bawah (pengeluaran hari sebelumnya boleh dicatat) | Satu sumber daftar kategori sesuai SRS 6.1 e.3 dan enum ERD (keputusan Ridho) | Catatan |
+| 87 | Tampilan pengeluaran | — | Item sidebar Admin "Pengeluaran Operasional" (ikon `receipt`, di bawah Tutup Kasir); setelah simpan form kembali kosong dengan tanggal hari ini; isian lama tetap setelah validasi gagal | Nama menu sesuai use case 4.3.5 | DESIGN 3.1, 3.10, dan 5 disesuaikan |
 
 ### Daftar screenshot untuk laporan RPL
 - [ ] Struktur folder project dan `.env` (tanpa password)
@@ -216,7 +222,7 @@ Catatan deviasi Sprint 2 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No
 | ID | Tugas | Acuan SRS | Branch | Status | Tanggal selesai |
 |---|---|---|---|---|---|
 | S3-01 | Tutup Kasir: total tunai ideal, input uang fisik, selisih otomatis, keterangan wajib dan anomali jika > 10% | 4.1 SCP-005 a–b, 4.3.5, 4.5.2.5, 4.6.5, 5.1.3 f, 6.1 e, 6.2 e | sprint3-tutup-kasir | Selesai | 2026-12-22 |
-| S3-02 | Pengeluaran Operasional | 4.1 SCP-005 c, 4.3.5, 6.1 e.3–4, 6.2 e.3 | sprint3-pengeluaran | Belum | |
+| S3-02 | Pengeluaran Operasional: form kategori, nominal, tanggal, keterangan + validasi | 4.1 SCP-005 c, 4.3.5, 4.5.2.5, 4.6.5, 6.1 e.3–4, 6.2 e.3 | sprint3-pengeluaran | Selesai | 2026-12-22 |
 | S3-03 | Dashboard, Laba Rugi, Ekspor PDF | 4.1 SCP-005 d–f, 4.3.5, 5.1.2.1 d, 6.1 e.5, 6.2 e.4 | sprint3-laporan | Belum | |
 | S3-04 | Pengujian Sprint 3 | Pertemuan 14 | sprint3-testing | Belum | |
 
@@ -224,12 +230,18 @@ Catatan deviasi Sprint 2 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No
 | Tanggal | Perintah | Hasil |
 |---|---|---|
 | 2026-12-22 | `php artisan test` | S3-01: 317 test, 1271 assertions, lulus (+34 test: `TutupKasirTest`, `TutupKasirModelTest`); `npm run build` berhasil; cek browser oleh Ridho sesuai |
+| 2026-12-22 | `php artisan test` | S3-02: 348 test, 1401 assertions, lulus (+31 test: `PengeluaranTest`, `PengeluaranModelTest`); `npm run build` berhasil; cek browser oleh Ridho sesuai |
 
 ### File S3-01
 `TutupKasirController`, model `TutupKasir` (baru), `Transaksi` (`getTotalTunai()`), `User` (relasi `tutupKasir()`),
 view `tutup-kasir/index`, sidebar `layouts/app`, `resources/js/app.js` (ikon `wallet`), `routes/web.php`,
 test `TutupKasirTest`, `TutupKasirModelTest`, `deploy-template/.env.production.example` (`LOG_LEVEL=warning`),
 `docs/DEPLOY.md` (bagian 8 langkah 5). Deviasi: No 73–81.
+
+### File S3-02
+`PengeluaranController`, model `PengeluaranOperasional` (baru), `User` (relasi `pengeluaranOperasional()`),
+view `pengeluaran/create`, sidebar `layouts/app`, `resources/js/app.js` (ikon `receipt`), `routes/web.php`,
+test `PengeluaranTest`, `PengeluaranModelTest`. Deviasi: No 82–87.
 
 ### Daftar screenshot Sprint 3
 - [ ] Halaman Tutup Kasir: form kosong dengan Total Tunai Seharusnya
@@ -241,6 +253,12 @@ test `TutupKasirTest`, `TutupKasirModelTest`, `deploy-template/.env.production.e
 - [ ] Isi tabel `tutup_kasir` di phpMyAdmin
 - [ ] Halaman 403 saat Kasir membuka `/admin/tutup-kasir`
 - [ ] Coding TutupKasirController dan model TutupKasir
+- [ ] Form Pengeluaran Operasional kosong (tanggal terisi hari ini)
+- [ ] Error validasi pengeluaran dengan isian lama tetap ada
+- [ ] Toast "Pengeluaran berhasil dicatat"
+- [ ] Isi tabel `pengeluaran_operasional` di phpMyAdmin
+- [ ] Halaman 403 saat Kasir membuka `/admin/pengeluaran/create`
+- [ ] Coding PengeluaranController dan model PengeluaranOperasional
 
 Catatan deviasi Sprint 3 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No 73).
 

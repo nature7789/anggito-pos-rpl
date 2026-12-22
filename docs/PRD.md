@@ -313,6 +313,16 @@ harian/mingguan/bulanan (Omzet − HPP − Biaya Operasional), ekspor PDF.
 5. **Satu tutup kasir per tanggal**: simpan kedua ditolak "Tutup kasir hari ini sudah dilakukan";
    halaman menampilkan data tersimpan tanpa form.
 
+**Pengeluaran Operasional (selesai di S3-02, `/admin/pengeluaran/create`, hanya Admin)** — SCP-005 c.
+1. **Form**: Kategori (Es Batu, Listrik, Gas, Kemasan, Lain-lain; tanpa pilihan bawaan), Tanggal
+   (otomatis hari ini, tidak boleh melebihi hari ini WIB), Nominal (kolom `jumlah`, prefix "Rp"),
+   Keterangan (opsional, maks 255 karakter).
+2. **Simpan** (`store(request)`): `validasiInput()` → valid: `simpan()` dengan `id_user` pengguna
+   login → "Pengeluaran berhasil dicatat", form kosong lagi; tidak valid: kembali ke form dengan
+   pesan dan isian lama.
+3. Tanpa daftar, ubah, atau hapus pengeluaran (sesuai class diagram). Salah input dikoreksi
+   pemilik lewat phpMyAdmin. Data pengeluaran dipakai laporan laba rugi (S3-03).
+
 ---
 
 ## 5. Class Diagram (SRS 4.5.2.1, 4.5.2.3, dan 4.5.2.4) — nama yang harus diikuti
@@ -412,13 +422,16 @@ Catatan implementasi (rincian di deviasi PROGRESS No 52–72):
   `BahanBaku::keSeperseratus()`.
 - Tipe float untuk uang diimplementasikan sebagai int; stok/takaran dihitung dalam seperseratus.
 
-### 5.6 Mengelola Laporan & Keuangan — Tutup Kasir (SRS 4.5.2.5)
+### 5.6 Mengelola Laporan & Keuangan — Tutup Kasir dan Pengeluaran (SRS 4.5.2.5)
 | Class | Stereotype / file | Atribut | Function |
 |---|---|---|---|
 | TutupKasirView | «view» `tutup-kasir/index.blade.php` | uangFisik, keterangan | + tampilkanTotalTunaiIdeal(), + tampilkanSelisih(), + tampilkanPeringatanAnomali(), + tampilkanNotifikasi(pesan) |
 | TutupKasirController | «controller» | — | + index(), + hitungTotalTunaiIdeal(), + hitungSelisih(uangFisik), + simpan(request), - cekSelisihBesar(selisih), - catatAnomali() |
 | TutupKasir | «model» tabel `tutup_kasir` | id_tutup_kasir, id_user, tanggal, total_kas, uang_fisik, selisih, keterangan | + simpan(), + getByTanggal(tanggal) |
 | Transaksi | «model» | (lihat 5.5) | + getTotalTunai(tanggal) |
+| PengeluaranView | «view» `pengeluaran/create.blade.php` | inputKategori, inputNominal (kolom `jumlah`), inputKeterangan, inputTanggal | + tampilkanFormPengeluaran(), + tampilkanPesanError(pesan), + tampilkanNotifikasi(pesan) |
+| PengeluaranController | «controller» | — | + create(), + store(request), - validasiInput(request): bool |
+| PengeluaranOperasional | «model» tabel `pengeluaran_operasional` | id_pengeluaran, id_user, kategori, tanggal, jumlah, keterangan | + simpan(), + getByPeriode(periode) (S3-03), + getTotal(periode) (S3-03) |
 
 Sequence 4.6.5: index() → hitungTotalTunaiIdeal() → Transaksi::getTotalTunai(tanggal) →
 tampilkanTotalTunaiIdeal() → input uang fisik → hitungSelisih(uangFisik) → tampilkanSelisih() →
@@ -431,6 +444,17 @@ Catatan implementasi (rincian di deviasi PROGRESS No 73–81):
 - Atribut privat tambahan `$totalKas`, `$tutupKasir`; function tambahan `TutupKasir::isAnomali()`
   dan relasi `TutupKasir::user()`, `User::tutupKasir()`.
 - `getByTanggal()` memakai `whereDate`; `getTotalTunai()` mengembalikan int.
+
+Sequence 4.6.5 (pengeluaran): create() → tampilkanFormPengeluaran() → store(request) →
+validasiInput() → [valid] simpan() → notifikasi "Pengeluaran berhasil dicatat" /
+[tidak valid] tampilkanPesanError().
+
+Catatan implementasi pengeluaran (rincian di deviasi PROGRESS No 82–87):
+- Route `GET /admin/pengeluaran/create` (`pengeluaran.create`) dan `POST /admin/pengeluaran`
+  (`pengeluaran.store`), role admin; tanpa index/edit/update/destroy.
+- Konstanta `PengeluaranOperasional::KATEGORI`; atribut privat `$validator`; relasi `user()`
+  dan `User::pengeluaranOperasional()`.
+- `getByPeriode()` dan `getTotal()` dibuat di S3-03.
 
 ---
 
@@ -505,6 +529,17 @@ Pesan sukses: "Transaksi berhasil disimpan". Konfirmasi hapus item: "Hapus [Nama
 | tanggal | satu tutup kasir per tanggal | "Tutup kasir hari ini sudah dilakukan" (toast kuning) |
 
 Pesan sukses: "Tutup kasir berhasil disimpan".
+
+### 6.6 Pengeluaran Operasional (SRS 6.1 e.3–4, 6.2 e.3)
+| Input | Aturan | Pesan jika gagal |
+|---|---|---|
+| kategori | wajib, `Es Batu`, `Listrik`, `Gas`, `Kemasan`, atau `Lain-lain` | "Kategori wajib dipilih" |
+| jumlah (Nominal) | wajib, bilangan bulat 1–4.294.967.295 | "Nominal harus berupa angka positif" |
+| tanggal | wajib, format Y-m-d dan tanggal yang ada (bukan 31/02) | "Tanggal wajib diisi" |
+| tanggal | tidak melebihi hari ini (WIB) | "Tanggal tidak boleh melebihi hari ini" |
+| keterangan | opsional, maks 255 karakter | "Keterangan maksimal 255 karakter" |
+
+Pesan sukses: "Pengeluaran berhasil dicatat".
 
 ---
 
