@@ -53,6 +53,17 @@ class Transaksi extends Model
     }
 
     /**
+     * Total transaksi Tunai pada satu tanggal (format Y-m-d) = uang tunai yang seharusnya
+     * ada di laci (SCP-005 a). Transaksi QRIS tidak dihitung.
+     */
+    public static function getTotalTunai(string $tanggal): int
+    {
+        return (int) static::where('metode_pembayaran', 'Tunai')
+            ->whereDate('tanggal', $tanggal)
+            ->sum('total');
+    }
+
+    /**
      * Detail transaksi beserta menunya, urut sesuai urutan input.
      */
     public function getDetail(): Collection

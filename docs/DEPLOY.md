@@ -205,9 +205,15 @@ dan `fileinfo` aktif. **Hapus `cek.php` segera setelah dicek.**
       ```
    Tabel Sprint 3 (`tutup_kasir`, `pengeluaran_operasional`) sudah ada sejak Sprint 1,
    jadi langkah ini hanya perlu jika ada migration baru.
-5. Hapus isi `app_spera/storage/framework/views/` di server (jangan hapus foldernya)
+5. **Sprint 3 (tutup kasir):** anomali selisih > 10% dicatat ke `storage/logs/laravel.log`
+   dengan level *warning*. Template `.env` produksi sudah diubah menjadi `LOG_LEVEL=warning`,
+   tetapi `.env` lama dipakai ulang skrip build, jadi ubah juga secara manual:
+   - di laptop: `deploy/htdocs/app_spera/.env` baris `LOG_LEVEL=error` → `LOG_LEVEL=warning`;
+   - di hosting: unduh `app_spera/.env` lewat FileZilla, ubah baris yang sama, unggah lagi
+     (hanya baris itu; `APP_KEY` jangan diubah).
+6. Hapus isi `app_spera/storage/framework/views/` di server (jangan hapus foldernya)
    supaya tampilan lama tidak tersimpan di cache.
-6. Ulangi pengecekan di bagian 7.
+7. Ulangi pengecekan di bagian 7.
 
 ---
 

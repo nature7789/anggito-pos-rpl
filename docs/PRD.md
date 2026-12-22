@@ -292,10 +292,26 @@ Tanpa diskon, tanpa tombol cetak.
    terakhir + uang diterima dan kembalian (dari session, tidak disimpan di DB). Tombol
    "Transaksi Baru". Struk lama bisa dibuka Kasir dan Admin lewat URL.
 
-### 4.5 SCP-005 Laporan & Keuangan — Sprint 3 (JANGAN DIKERJAKAN SEBELUM SPRINT 3)
+### 4.5 SCP-005 Laporan & Keuangan — SPRINT 3 (sedang dikerjakan)
 SRS 4.1 SCP-005 a–f, use case 4.3.5. Tutup kasir (selisih, anomali > 10%), pengeluaran
 operasional, dashboard (omzet hari ini, jumlah transaksi, menu terlaris), laporan laba rugi
 harian/mingguan/bulanan (Omzet − HPP − Biaya Operasional), ekspor PDF.
+
+**Tutup Kasir (selesai di S3-01, `/admin/tutup-kasir`, hanya Admin)** — SCP-005 a–b, sequence 4.6.5.
+1. **Total Tunai Seharusnya** = jumlah transaksi Tunai hari ini (`Transaksi::getTotalTunai(tanggal)`),
+   tanpa modal awal laci; QRIS tidak dihitung.
+2. **Form**: input Uang Fisik (prefix "Rp") dan Keterangan. Pratinjau selisih (Alpine):
+   "Lebih Rp X" / "Kurang Rp X" / "Pas, tidak ada selisih". Selisih > 10% → kotak merah dan
+   keterangan wajib.
+3. **Simpan** (`simpan(request)`): validasi uang fisik → total kas dan selisih dihitung ulang di
+   server (nilai dari form diabaikan) → `cekSelisihBesar()` → validasi keterangan →
+   `catatAnomali()` jika > 10% → `TutupKasir::simpan()` → "Tutup kasir berhasil disimpan".
+4. **Anomali**: `abs(selisih) × 10 > total_kas` (tepat 10% bukan anomali; total kas 0 dengan
+   selisih ≠ 0 anomali). Dicatat `Log::warning` di `storage/logs/laravel.log` (produksi
+   `LOG_LEVEL=warning`) dan ditandai badge "Anomali" lewat `TutupKasir::isAnomali()`.
+   ERD tidak berubah.
+5. **Satu tutup kasir per tanggal**: simpan kedua ditolak "Tutup kasir hari ini sudah dilakukan";
+   halaman menampilkan data tersimpan tanpa form.
 
 ---
 
@@ -396,6 +412,26 @@ Catatan implementasi (rincian di deviasi PROGRESS No 52–72):
   `BahanBaku::keSeperseratus()`.
 - Tipe float untuk uang diimplementasikan sebagai int; stok/takaran dihitung dalam seperseratus.
 
+### 5.6 Mengelola Laporan & Keuangan — Tutup Kasir (SRS 4.5.2.5)
+| Class | Stereotype / file | Atribut | Function |
+|---|---|---|---|
+| TutupKasirView | «view» `tutup-kasir/index.blade.php` | uangFisik, keterangan | + tampilkanTotalTunaiIdeal(), + tampilkanSelisih(), + tampilkanPeringatanAnomali(), + tampilkanNotifikasi(pesan) |
+| TutupKasirController | «controller» | — | + index(), + hitungTotalTunaiIdeal(), + hitungSelisih(uangFisik), + simpan(request), - cekSelisihBesar(selisih), - catatAnomali() |
+| TutupKasir | «model» tabel `tutup_kasir` | id_tutup_kasir, id_user, tanggal, total_kas, uang_fisik, selisih, keterangan | + simpan(), + getByTanggal(tanggal) |
+| Transaksi | «model» | (lihat 5.5) | + getTotalTunai(tanggal) |
+
+Sequence 4.6.5: index() → hitungTotalTunaiIdeal() → Transaksi::getTotalTunai(tanggal) →
+tampilkanTotalTunaiIdeal() → input uang fisik → hitungSelisih(uangFisik) → tampilkanSelisih() →
+input keterangan + Simpan → simpan(request) → cekSelisihBesar(selisih) → [selisih > 10%:
+catatAnomali() → tampilkanPeringatanAnomali()] → TutupKasir::simpan() → notifikasi.
+
+Catatan implementasi (rincian di deviasi PROGRESS No 73–81):
+- Route `GET`/`POST /admin/tutup-kasir` (`tutup-kasir.index`, `tutup-kasir.simpan`), role admin.
+- `tampilkanSelisih()` dan `tampilkanPeringatanAnomali()` berupa pratinjau Alpine; server menghitung ulang.
+- Atribut privat tambahan `$totalKas`, `$tutupKasir`; function tambahan `TutupKasir::isAnomali()`
+  dan relasi `TutupKasir::user()`, `User::tutupKasir()`.
+- `getByTanggal()` memakai `whereDate`; `getTotalTunai()` mengembalikan int.
+
 ---
 
 ## 6. Ketentuan Data dan Validasi (SRS Bab 6) — pesan harus PERSIS
@@ -458,6 +494,17 @@ Konfirmasi hapus: "Yakin ingin menghapus bahan baku ini?", "Yakin ingin menghapu
 
 Informasi: "Uang Pas, tidak ada kembalian", "Uang kembalian tidak tersedia", "Silakan scan QRIS di meja".
 Pesan sukses: "Transaksi berhasil disimpan". Konfirmasi hapus item: "Hapus [Nama Menu] dari keranjang?".
+
+### 6.5 Tutup Kasir (SRS 6.1 e.1–2, 6.2 e.1–2)
+| Input / kondisi | Aturan | Pesan jika gagal |
+|---|---|---|
+| uang_fisik | wajib | "Uang fisik wajib diisi" |
+| uang_fisik | bilangan bulat 0–4.294.967.295 | "Uang fisik harus berupa angka" |
+| keterangan | wajib jika selisih > 10% total kas | "Keterangan wajib diisi karena selisih lebih dari 10%" |
+| keterangan | opsional jika selisih ≤ 10%, maks 16.000 karakter | "Keterangan maksimal 16.000 karakter" |
+| tanggal | satu tutup kasir per tanggal | "Tutup kasir hari ini sudah dilakukan" (toast kuning) |
+
+Pesan sukses: "Tutup kasir berhasil disimpan".
 
 ---
 

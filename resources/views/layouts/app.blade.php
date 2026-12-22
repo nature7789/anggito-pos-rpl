@@ -46,6 +46,10 @@
                         <x-sidebar-link :href="route('bahan-baku.index')" ikon="package"
                             :aktif="request()->routeIs('bahan-baku.*', 'resep.*')">Kelola Data Bahan Baku &amp; Resep</x-sidebar-link>
                     @endif
+                    @if (Route::has('tutup-kasir.index'))
+                        <x-sidebar-link :href="route('tutup-kasir.index')" ikon="wallet"
+                            :aktif="request()->routeIs('tutup-kasir.*')">Tutup Kasir</x-sidebar-link>
+                    @endif
                 @elseif ($pengguna?->role === 'kasir')
                     @if (Route::has('kasir.dashboard'))
                         <x-sidebar-link :href="route('kasir.dashboard')" ikon="layout-dashboard"

@@ -20,6 +20,7 @@ import {
     Minus,
     Banknote,
     QrCode,
+    Wallet,
 } from 'lucide';
 
 // Alpine.js untuk interaksi kecil (toast, modal, tampil/sembunyi password)
@@ -49,6 +50,7 @@ createIcons({
         Minus,
         Banknote,
         QrCode,
+        Wallet,
     },
     attrs: {
         'stroke-width': 1.75,

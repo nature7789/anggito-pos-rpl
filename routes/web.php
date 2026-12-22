@@ -5,6 +5,7 @@ use App\Http\Controllers\BahanBakuController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\ResepController;
 use App\Http\Controllers\TransaksiController;
+use App\Http\Controllers\TutupKasirController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -78,5 +79,9 @@ Route::middleware('auth')->group(function () {
         Route::post('resep', [ResepController::class, 'store'])->name('resep.store');
         Route::put('resep/{id}', [ResepController::class, 'update'])->whereNumber('id')->name('resep.update');
         Route::delete('resep/{id}', [ResepController::class, 'destroy'])->whereNumber('id')->name('resep.destroy');
+
+        // Tutup Kasir (SCP-005 a–b, class diagram 4.5.2.5)
+        Route::get('tutup-kasir', [TutupKasirController::class, 'index'])->name('tutup-kasir.index');
+        Route::post('tutup-kasir', [TutupKasirController::class, 'simpan'])->name('tutup-kasir.simpan');
     });
 });
