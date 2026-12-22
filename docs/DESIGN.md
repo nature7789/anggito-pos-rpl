@@ -122,6 +122,7 @@ Format uang: `Rp 15.000` (titik pemisah ribuan, tanpa desimal).
   Sprint 2 (S2-02): Admin dan Kasir + "Transaksi Penjualan" (ikon `shopping-cart`, tepat di bawah
   Dashboard), aktif juga saat membuka struk. Kedua dashboard punya kartu tautan cepat ke POS.
   Admin Sprint 3 (S3-01): + "Tutup Kasir" (ikon `wallet`, di bawah Kelola Data Bahan Baku & Resep).
+  Admin Sprint 3 (S3-02): + "Pengeluaran Operasional" (ikon `receipt`, di bawah Tutup Kasir).
 - Bagian bawah sidebar: chip pengguna (avatar inisial dalam lingkaran `primary-soft`,
   nama, role) dan tombol Logout bergaya outline.
 - Topbar: putih transparan, judul halaman di kiri, tanggal hari ini di kanan.
@@ -228,6 +229,15 @@ Pesan validasi tampil di bawah input terkait (teks `danger` 13px) dan toast erro
   daftar Total Tunai Seharusnya, Uang Fisik, Selisih, Keterangan; jika anomali, badge "Anomali"
   (varian `habis`) dan kotak `danger-soft` "dicatat sebagai anomali untuk audit". Tanpa form.
 
+### 3.10 Pengeluaran Operasional (S3-02)
+- Satu kartu putih maks 720px di tengah, judul kartu "Catat Pengeluaran".
+- Baris pertama dua kolom: Kategori (`x-select`, placeholder "Pilih kategori") dan Tanggal
+  (input `date`, terisi hari ini, `max` hari ini). Di bawahnya Nominal (prefix "Rp") dan
+  "Keterangan (opsional)" (placeholder "misal: beli es batu 2 karung", maks 255 karakter).
+- Tombol kanan bawah "Simpan" (`primary`), nonaktif setelah diklik.
+- Pesan validasi di bawah input terkait + toast error; isian lama tetap ada. Setelah simpan,
+  form kosong lagi dan muncul toast sukses. Tanpa daftar pengeluaran.
+
 ---
 
 ## 4. Komponen (buat sebagai Blade component di `resources/views/components/`)
@@ -247,7 +257,7 @@ Ubah `pencil`, Hapus `trash-2`, Sukses `circle-check`, Error `circle-x`, Peringa
 `triangle-alert`, Gambar kosong `image`, Tutup toast `x`, Tampilkan password `eye`,
 Sembunyikan password `eye-off`, Kelola Data Bahan Baku & Resep `package`, Mapping Resep
 `book-open`, Transaksi Penjualan / Keranjang `shopping-cart`, Kurangi jumlah `minus`,
-Tunai `banknote`, QRIS `qr-code`, Tutup Kasir `wallet`. Ukuran 18–20px (ikon tutup toast 16px), stroke 1.75.
+Tunai `banknote`, QRIS `qr-code`, Tutup Kasir `wallet`, Pengeluaran Operasional `receipt`. Ukuran 18–20px (ikon tutup toast 16px), stroke 1.75.
 Ikon dipasang sekali saat halaman dimuat, sehingga elemen yang dibuat Alpine belakangan
 (mis. baris baru di form resep) memakai tombol teks, bukan ikon.
 

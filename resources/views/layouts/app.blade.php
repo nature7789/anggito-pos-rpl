@@ -50,6 +50,10 @@
                         <x-sidebar-link :href="route('tutup-kasir.index')" ikon="wallet"
                             :aktif="request()->routeIs('tutup-kasir.*')">Tutup Kasir</x-sidebar-link>
                     @endif
+                    @if (Route::has('pengeluaran.create'))
+                        <x-sidebar-link :href="route('pengeluaran.create')" ikon="receipt"
+                            :aktif="request()->routeIs('pengeluaran.*')">Pengeluaran Operasional</x-sidebar-link>
+                    @endif
                 @elseif ($pengguna?->role === 'kasir')
                     @if (Route::has('kasir.dashboard'))
                         <x-sidebar-link :href="route('kasir.dashboard')" ikon="layout-dashboard"

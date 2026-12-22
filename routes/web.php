@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BahanBakuController;
 use App\Http\Controllers\MenuController;
+use App\Http\Controllers\PengeluaranController;
 use App\Http\Controllers\ResepController;
 use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\TutupKasirController;
@@ -83,5 +84,9 @@ Route::middleware('auth')->group(function () {
         // Tutup Kasir (SCP-005 a–b, class diagram 4.5.2.5)
         Route::get('tutup-kasir', [TutupKasirController::class, 'index'])->name('tutup-kasir.index');
         Route::post('tutup-kasir', [TutupKasirController::class, 'simpan'])->name('tutup-kasir.simpan');
+
+        // Pengeluaran Operasional (SCP-005 c): hanya form + simpan, sesuai class diagram 4.5.2.5
+        Route::get('pengeluaran/create', [PengeluaranController::class, 'create'])->name('pengeluaran.create');
+        Route::post('pengeluaran', [PengeluaranController::class, 'store'])->name('pengeluaran.store');
     });
 });
