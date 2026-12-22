@@ -143,6 +143,8 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 98 | Temuan T1 (S3-04): batas uang fisik tutup kasir (SRS 6.1 e.1, 6.2 e.1) | Uang fisik berupa angka tidak negatif | Validasi mengizinkan uang fisik sampai 4.294.967.295, tetapi kolom `selisih` bertipe INT bertanda (maks 2.147.483.647). Contoh total kas 50.000 + uang fisik 3.000.000.000 → selisih di luar batas kolom; di MySQL (strict) diduga muncul error 500, bukan pesan validasi | Ditemukan dari analisis kode saat S3-04; feature test SQLite tidak bisa mendeteksi (bilangan bulat 64-bit). Bukti menunggu uji manual BB-K17 | Coding diperbaiki di S3-06 (rencana terpisah) |
 | 99 | Periode laporan (SRS 6.2 e.4) | "Validasi periode laporan wajib dipilih" | Periode kosong atau tidak dikenal dianggap Harian, tanpa pesan error (layar dan PDF) | Ditemukan saat pencocokan S3-04; perilaku sudah diterapkan di S3-03 (No 89). Diuji BB-R12 dan BB-E07 | Catatan; dibahas di Review Sprint |
 | 100 | Temuan T2 (S3-04): pesan keterangan tutup kasir | — | Jika `keterangan` dikirim sebagai array (hanya lewat request buatan, bukan form) dan selisih ≤ 10%, pesan yang muncul "Keterangan wajib diisi karena selisih lebih dari 10%" | Pesan `keterangan.string` memakai kalimat yang sama dengan `keterangan.required`; tidak bisa terjadi lewat form | Catatan |
+| 101 | Batas uang fisik tutup kasir (S3-06, perbaikan No 98) | Uang fisik berupa angka tidak negatif (SRS 6.1 e.1) | Bilangan bulat 0–2.147.483.647 (sebelumnya 0–4.294.967.295 di No 77), pesan tetap "Uang fisik harus berupa angka". Karena total kas tidak negatif, selisih (= uang fisik − total kas) tidak pernah melebihi batas atas kolom `selisih` (INT bertanda). Tanpa migration | Menutup Temuan T1 (keputusan Ridho: pesan lama dipakai). Test: `test_uang_fisik_tepat_batas_maksimal_diterima`, `test_uang_fisik_di_atas_batas_maksimal_ditolak`; bukti MySQL lewat uji manual BB-K17 | Coding diperbaiki; PRD 6.5 disesuaikan |
+| 102 | Batas kolom angka lain (pengecekan S3-06) | Tidak diatur | Tidak diubah. Secara teori bisa melebihi batas kolom: `detail_transaksi.subtotal` dan `transaksi.total` (INT tanpa tanda, maks 4.294.967.295; harga menu boleh sampai batas itu × jumlah sampai 99), `tutup_kasir.total_kas` (Tunai satu hari > Rp 4,29 miliar), batas bawah `selisih` (Tunai satu hari > Rp 2,15 miliar dengan uang fisik kecil), dan HPP di PHP (takaran × harga beli ekstrem melebihi int 64-bit). Kolom lain aman (divalidasi ≤ batas kolom) | Angka tidak realistis untuk kedai kopi (harga menu Rp 15–25 ribu); keputusan Ridho: cukup dicatat | Catatan |
 
 ### Daftar screenshot untuk laporan RPL
 - [ ] Struktur folder project dan `.env` (tanpa password)
@@ -238,8 +240,8 @@ Catatan deviasi Sprint 2 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No
 | S3-02 | Pengeluaran Operasional: form kategori, nominal, tanggal, keterangan + validasi | 4.1 SCP-005 c, 4.3.5, 4.5.2.5, 4.6.5, 6.1 e.3–4, 6.2 e.3 | sprint3-pengeluaran | Selesai | 2026-12-22 |
 | S3-03 | Dashboard, Laba Rugi, Ekspor PDF | 4.1 SCP-005 d–f, 4.3.5, 4.5.2.5, 4.6.5, 5.1.2.1 d, 6.1 e.5, 6.2 e.4 | sprint3-laporan | Selesai | 2026-12-22 |
 | S3-04 | Pengujian Sprint 3: feature test (white box + basis path) dan skenario black box SCP-005 | Pertemuan 14 | sprint3-testing | Selesai (otomatis); uji manual menyusul | 2026-12-22 |
-| S3-05 | Perbarui paket lama hasil `composer audit` (27 advisory di 8 paket lama: guzzlehttp/guzzle, league/commonmark, symfony/error-handler, http-foundation, http-kernel, mailer, mime, routing; bukan dari paket dompdf). **Dikerjakan sebelum hosting diperbarui**, rencana dibuat terpisah | — (pemeliharaan) | (ditentukan saat rencana) | Belum | |
-| S3-06 | Perbaiki Temuan T1: batas validasi uang fisik vs kolom `selisih` (deviasi No 98), rencana dibuat terpisah | 6.1 e.1, 6.2 e.1 | (ditentukan saat rencana) | Belum | |
+| S3-05 | Perbarui paket lama hasil `composer audit` (27 advisory di 8 paket lama: guzzlehttp/guzzle, league/commonmark, symfony/error-handler, http-foundation, http-kernel, mailer, mime, routing; bukan dari paket dompdf). **Dikerjakan sebelum hosting diperbarui**, rencana dibuat terpisah | — (pemeliharaan) | sprint3-perbaikan | Selesai | 2026-12-22 |
+| S3-06 | Perbaiki Temuan T1: batas validasi uang fisik vs kolom `selisih` (deviasi No 98), rencana dibuat terpisah | 6.1 e.1, 6.2 e.1 | sprint3-perbaikan | Selesai | 2026-12-22 |
 
 ### Hasil test
 | Tanggal | Perintah | Hasil |
@@ -249,6 +251,8 @@ Catatan deviasi Sprint 2 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No
 | 2026-12-22 | `php artisan test` | S3-03 tahap 1 (dashboard, laba rugi): 374 test, 1501 assertions, lulus; `npm run build` berhasil; cek browser oleh Ridho sesuai |
 | 2026-12-22 | `php artisan test` | S3-03 tahap 2 (ekspor PDF): 383 test, 1553 assertions, lulus (+35 test dari S3-02: `LaporanTest`, `LaporanModelTest`); ekspor PDF bulanan 880 transaksi + 60 pengeluaran 0,17–0,30 detik (SQLite test; batas SRS 5.1.2.1 d 3 detik); `npm run build` berhasil; cek browser oleh Ridho sesuai. `vendor/` 8.960 → 9.282 file (+322) |
 | 2026-12-22 | `php artisan test` | S3-04: 399 test, 1612 assertions, lulus (+16 test: batas 10%, keterangan 16.000 karakter, basis path `hitungSelisih()`/`cekSelisihBesar()`/`hitungLabaBersih()`, batas nominal, tanggal acuan kosong/hari ini, mingguan dengan acuan hari Minggu, PDF periode tidak dikenal, menu Hidden di menu terlaris, HPP memakai harga beli saat ini) |
+| 2026-12-22 | `php artisan test` | S3-06: 401 test, 1623 assertions, lulus (+2 test: uang fisik tepat 2.147.483.647 diterima; 2.147.483.648 dan 3.000.000.000 ditolak) |
+| 2026-12-22 | `composer update … --with-dependencies`, `composer audit`, `php artisan test` | S3-05: 9 paket diperbarui sama dengan `--dry-run` (guzzlehttp/guzzle 8.7.0 → 8.8.1, guzzlehttp/psr7 3.6.1 → 3.7.0, league/commonmark 2.10.12 → 2.11.1, symfony/error-handler, http-foundation, http-kernel, mailer, mime, routing v7.4.26 → v7.4.27); `composer.json` tidak berubah; `composer audit`: "No security vulnerability advisories found" (sebelumnya 27 advisory: 8 high, 15 medium, 4 low); 401 test, 1623 assertions, lulus |
 
 ### File S3-01
 `TutupKasirController`, model `TutupKasir` (baru), `Transaksi` (`getTotalTunai()`), `User` (relasi `tutupKasir()`),
@@ -297,7 +301,7 @@ test `LaporanTest`, `LaporanModelTest`. Deviasi: No 88–97.
 - [ ] Coding LaporanController dan `DetailTransaksi::hitungHPP()`
 - [ ] Hasil `php artisan test`
 - [ ] Hasil `php artisan test --testdox` (bagian TutupKasir, Pengeluaran, Laporan)
-- [ ] BB-K02 (pratinjau Lebih/Kurang/Pas dan kotak merah), BB-K06/BB-K07 (pesan keterangan), BB-K08 (badge Anomali + baris `laravel.log`), BB-K13 (toast kuning), BB-K17 (tampilan saat ini, bukti Temuan T1)
+- [ ] BB-K02 (pratinjau Lebih/Kurang/Pas dan kotak merah), BB-K06/BB-K07 (pesan keterangan), BB-K08 (badge Anomali + baris `laravel.log`), BB-K13 (toast kuning), BB-K17 (pesan validasi setelah perbaikan S3-06)
 - [ ] BB-P01, BB-P11 (semua pesan sekaligus), BB-P02 (toast)
 - [ ] BB-D01, BB-D02
 - [ ] BB-R01, BB-R02 (laba minus merah), BB-R04, BB-R05/BB-R06 (periode mingguan), BB-R10 (toast tanggal)
@@ -308,7 +312,7 @@ test `LaporanTest`, `LaporanModelTest`. Deviasi: No 88–97.
 ### Skenario black box Sprint 3 (rincian di `docs/PENGUJIAN.md` bagian Sprint 3)
 | No | Skenario | Hasil yang diharapkan | Status |
 |---|---|---|---|
-| 1 | Tutup Kasir: BB-K01–K18 (18 skenario) | Sesuai SRS 6.1 e.1–2 / 6.2 e.1–2 (`docs/PENGUJIAN.md` Sprint 3 2.9) | 14 lulus otomatis; 15 menunggu uji manual (4 di antaranya manual saja) |
+| 1 | Tutup Kasir: BB-K01–K18 (18 skenario) | Sesuai SRS 6.1 e.1–2 / 6.2 e.1–2 (`docs/PENGUJIAN.md` Sprint 3 2.9) | 15 lulus otomatis; 15 menunggu uji manual (3 di antaranya manual saja; BB-K17 mendapat test otomatis di S3-06) |
 | 2 | Pengeluaran Operasional: BB-P01–P14 (14 skenario) | Sesuai SRS 6.1 e.3–4 / 6.2 e.3 (2.10) | 12 lulus otomatis; 10 menunggu uji manual (2 di antaranya manual saja) |
 | 3 | Dashboard: BB-D01–D04 (4 skenario) | Sesuai SCP-005 d, 6.2 e.4 (2.11) | 4 lulus otomatis; 2 menunggu uji manual |
 | 4 | Laporan Laba Rugi: BB-R01–R17 (17 skenario) | Sesuai SCP-005 e, 6.1 e.5 / 6.2 e.4 (2.12) | 16 lulus otomatis; 11 menunggu uji manual (1 di antaranya manual saja) |

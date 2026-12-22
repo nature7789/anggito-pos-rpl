@@ -643,6 +643,13 @@ Tests: 399 passed (1612 assertions)
 | **Jumlah** | **399** | **1612 assertions, semua lulus** |
 
 Jumlah test sudah termasuk data provider (setiap kasus dihitung satu test).
+
+**Pembaruan S3-06 dan S3-05 (2026-12-22, branch `sprint3-perbaikan`):** `Tests: 401 passed (1623 assertions)`.
+`TutupKasirTest` menjadi 32 test (+2: `test_uang_fisik_tepat_batas_maksimal_diterima`,
+`test_uang_fisik_di_atas_batas_maksimal_ditolak`) setelah batas uang fisik diturunkan ke 2.147.483.647
+(Temuan T1). Setelah 9 paket diperbarui (S3-05), `composer audit`: "No security vulnerability
+advisories found" dan 401 test tetap lulus.
+
 Test baru di S3-04 (16 test) untuk menutup celah basis path dan black box:
 - `TutupKasirTest::test_batas_sepuluh_persen_saat_simpan` (3 kasus: 55.000, 44.999, 55.001)
 - `TutupKasirTest::test_keterangan_lebih_dari_16000_karakter_ditolak`
@@ -969,14 +976,14 @@ T = Total Tunai Seharusnya di halaman Tutup Kasir. Contoh angka memakai T = 19.0
 | BB-K07 | Selisih > 10% tanpa keterangan | T − 5.000; keterangan kosong atau hanya spasi | "Keterangan wajib diisi karena selisih lebih dari 10%"; tidak tersimpan; tidak ada baris anomali di log | Otomatis + Manual | `test_selisih_besar_tanpa_keterangan_ditolak_dan_tidak_dicatat` | Sesuai | | Menunggu uji manual |
 | BB-K08 | Selisih > 10% dengan keterangan | T − 5.000, keterangan `<b>Uang titipan</b>` (sekaligus BB-K15) | Toast sukses; data tersimpan dengan badge "Anomali"; baris "Anomali tutup kasir: selisih lebih dari 10%" di `storage/logs/laravel.log` | Otomatis + Manual | `test_selisih_besar_dengan_keterangan_tersimpan_dan_dicatat_anomali`, `test_data_anomali_ditandai_dan_keterangan_ter_escape` | Sesuai | | Menunggu uji manual |
 | BB-K09 | Total kas 0 | Belum ada transaksi Tunai hari itu: uang fisik 0; lalu uang fisik 5.000 | Uang 0: tersimpan tanpa keterangan. Uang 5.000: keterangan wajib; dengan keterangan tersimpan sebagai anomali | Otomatis + Manual | `test_total_kas_nol_dan_uang_nol_tidak_anomali`, `test_total_kas_nol_dan_ada_uang_wajib_keterangan` | Sesuai | | Menunggu uji manual |
-| BB-K10 | Uang fisik tidak valid | kosong, `abc`, `-1000`, `50000.5`, `4294967296` | "Uang fisik wajib diisi" / "Uang fisik harus berupa angka"; isian lama tetap tampil | Otomatis + Manual | `test_validasi_uang_fisik` (6 kasus), `test_pesan_error_tampil_di_halaman` | Sesuai | | Menunggu uji manual |
+| BB-K10 | Uang fisik tidak valid | kosong, `abc`, `-1000`, `50000.5`, `2147483648`, `4294967296` (batas maksimal 2.147.483.647 sejak S3-06) | "Uang fisik wajib diisi" / "Uang fisik harus berupa angka"; isian lama tetap tampil; 2.147.483.647 diterima | Otomatis + Manual | `test_validasi_uang_fisik` (6 kasus), `test_pesan_error_tampil_di_halaman`, `test_uang_fisik_tepat_batas_maksimal_diterima`, `test_uang_fisik_di_atas_batas_maksimal_ditolak` | Sesuai | | Menunggu uji manual |
 | BB-K11 | Keterangan terlalu panjang | 16.001 karakter; 16.000 karakter | 16.001: "Keterangan maksimal 16.000 karakter"; 16.000: tersimpan | Otomatis | `test_keterangan_lebih_dari_16000_karakter_ditolak` | Sesuai | — | Lulus |
 | BB-K12 | Nilai dari form diabaikan | Kirim `total_kas=1`, `selisih=999`, `tanggal=2026-01-01` | Total kas, selisih, dan tanggal dihitung ulang server | Otomatis | `test_total_kas_dan_selisih_dari_form_diabaikan` | Sesuai | — | Lulus |
 | BB-K13 | Tutup kasir dua kali di tanggal yang sama | Setelah BB-K05 tersimpan, buka lagi Tutup Kasir / kirim ulang form | Halaman menampilkan data tersimpan tanpa form; kirim ulang → toast kuning "Tutup kasir hari ini sudah dilakukan"; tetap 1 data | Otomatis + Manual | `test_tutup_kasir_kedua_di_hari_yang_sama_ditolak`, `test_setelah_ditutup_halaman_menampilkan_data_tanpa_form` | Sesuai | | Menunggu uji manual |
 | BB-K14 | Tutup kasir hari berikutnya | Hari berikutnya | Boleh tutup kasir lagi | Otomatis | `test_hari_berikutnya_boleh_tutup_kasir_lagi` | Sesuai | — | Lulus |
 | BB-K15 | Keterangan berisi kode HTML | Keterangan `<b>Uang titipan</b>` (selisih > 10%) | Tampil sebagai teks, tidak tebal | Otomatis + Manual | `test_data_anomali_ditandai_dan_keterangan_ter_escape` | Sesuai | | Menunggu uji manual |
 | BB-K16 | Klik Simpan dua kali cepat | Form valid, klik Simpan 2× cepat | Tombol nonaktif setelah klik pertama; hanya 1 data | Manual | — | — | | Menunggu uji manual |
-| BB-K17 | Uang fisik sangat besar (MySQL) | Uang fisik 3.000.000.000 + keterangan "Data uji BB-K17" | Ditolak dengan **pesan validasi** di bawah input Uang Fisik, tanpa halaman error; tidak ada data tersimpan. **Saat ini belum sesuai karena Temuan T1**: kolom `selisih` (INT bertanda, maks 2.147.483.647) lebih kecil dari batas validasi (4.294.967.295); menurut analisis kode, MySQL strict menolak simpan dan muncul halaman error 500 | Manual | — (SQLite pada test tidak punya batas INT 32-bit) | — | | Menunggu uji manual |
+| BB-K17 | Uang fisik sangat besar (MySQL) | Uang fisik 3.000.000.000 + keterangan "Data uji BB-K17" | Ditolak dengan **pesan validasi** "Uang fisik harus berupa angka" di bawah input Uang Fisik, tanpa halaman error; tidak ada data tersimpan. Temuan T1 (kolom `selisih` INT bertanda lebih kecil dari batas validasi lama 4.294.967.295) **diperbaiki di S3-06**: batas uang fisik menjadi 2.147.483.647, sehingga selisih selalu muat di batas atas kolom. Bukti di MySQL tetap lewat uji manual | Otomatis + Manual | `test_uang_fisik_di_atas_batas_maksimal_ditolak`, `test_uang_fisik_tepat_batas_maksimal_diterima` (aturan validasi; SQLite tidak punya batas INT 32-bit) | Sesuai | | Menunggu uji manual |
 | BB-K18 | Form tanpa token CSRF | Hapus `_token` lewat DevTools, Simpan | Halaman 419 "Page Expired"; tidak tersimpan | Manual | — (CSRF dimatikan Laravel saat test) | — | | Menunggu uji manual |
 
 #### 2.10 Pengeluaran Operasional (SRS 4.1 SCP-005 c, 4.3.5, 6.1 e.3–4, 6.2 e.3)
@@ -1063,14 +1070,14 @@ T = Total Tunai Seharusnya di halaman Tutup Kasir. Contoh angka memakai T = 19.0
 
 | Fitur | Jumlah skenario | Otomatis saja | Otomatis + Manual | Manual saja | Lulus otomatis | Menunggu uji manual |
 |---|---|---|---|---|---|---|
-| Tutup Kasir | 18 | 3 | 11 | 4 | 14 | 15 |
+| Tutup Kasir | 18 | 3 | 12 | 3 | 15 | 15 |
 | Pengeluaran Operasional | 14 | 4 | 8 | 2 | 12 | 10 |
 | Dashboard | 4 | 2 | 2 | 0 | 4 | 2 |
 | Laporan Laba Rugi | 17 | 6 | 10 | 1 | 16 | 11 |
 | Ekspor PDF | 9 | 2 | 6 | 1 | 8 | 7 |
 | Hak akses | 3 | 0 | 3 | 0 | 3 | 3 |
 | Non-fungsional | 3 | 0 | 1 | 2 | 1 | 3 |
-| **Jumlah** | **68** | **17** | **41** | **10** | **58** | **51** |
+| **Jumlah** | **68** | **17** | **42** | **9** | **59** | **51** |
 
 "Lulus otomatis" = test otomatisnya lulus. Skenario itu baru dianggap selesai setelah bagian manualnya
 diuji (kolom Status).
@@ -1083,7 +1090,8 @@ diuji (kolom Status).
    periode kosong atau tidak dikenal (BB-R12, BB-E07). Dicatat sebagai deviasi baru di PROGRESS.
 3. Peringatan merah pada use case 4.3.5 berupa pratinjau Alpine, sehingga hanya diuji manual (BB-K02).
 4. Temuan T1 (BB-K17) tidak bisa dibuktikan feature test, karena database uji SQLite menyimpan
-   bilangan bulat 64-bit. Perbaikan dikerjakan di tugas terpisah setelah S3-04.
+   bilangan bulat 64-bit. Diperbaiki di S3-06: batas uang fisik 2.147.483.647; feature test
+   membuktikan aturan validasinya, bukti di MySQL lewat uji manual BB-K17.
 
 ---
 
@@ -1161,7 +1169,7 @@ Transaksi hasil uji tidak dihapus. Jangan memakai `migrate:fresh` dan jangan men
 #### 3.4 Screenshot yang diambil
 - Hasil `php artisan test --testdox` (bagian TutupKasir, Pengeluaran, Laporan)
 - BB-K02 (pratinjau Lebih/Kurang/Pas dan kotak merah), BB-K06/BB-K07 (pesan keterangan), BB-K08
-  (badge Anomali + baris `laravel.log`), BB-K13 (toast kuning), BB-K17 (tampilan saat ini, bukti Temuan T1)
+  (badge Anomali + baris `laravel.log`), BB-K13 (toast kuning), BB-K17 (pesan validasi setelah perbaikan S3-06)
 - BB-P01, BB-P11 (semua pesan), BB-P02 (toast)
 - BB-D01, BB-D02
 - BB-R01, BB-R02 (laba minus merah), BB-R04, BB-R06/BB-R05 (periode mingguan), BB-R10 (toast tanggal)

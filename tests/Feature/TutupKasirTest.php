@@ -364,4 +364,29 @@ class TutupKasirTest extends TestCase
         $this->assertTrue($cek->invoke(new TutupKasirController, 5001));
         $this->assertTrue($cek->invoke(new TutupKasirController, -5001));
     }
+
+    // ---------- S3-06: batas uang fisik = batas kolom selisih (Temuan T1) ----------
+
+    public function test_uang_fisik_tepat_batas_maksimal_diterima(): void
+    {
+        $this->simpan(['uang_fisik' => '2147483647', 'keterangan' => 'Uji batas maksimal'])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Tutup kasir berhasil disimpan');
+
+        $tutup = TutupKasir::first();
+        $this->assertSame(2147483647, $tutup->uang_fisik);
+        $this->assertSame(2147433647, $tutup->selisih);
+        // Selisih muat di kolom INT bertanda
+        $this->assertLessThanOrEqual(2147483647, $tutup->selisih);
+    }
+
+    public function test_uang_fisik_di_atas_batas_maksimal_ditolak(): void
+    {
+        foreach (['2147483648', '3000000000'] as $nilai) {
+            $this->simpan(['uang_fisik' => $nilai, 'keterangan' => 'Uji di atas batas'])
+                ->assertSessionHasErrors(['uang_fisik' => 'Uang fisik harus berupa angka']);
+        }
+
+        $this->assertSame(0, TutupKasir::count());
+    }
 }

@@ -568,7 +568,7 @@ Pesan sukses: "Transaksi berhasil disimpan". Konfirmasi hapus item: "Hapus [Nama
 | Input / kondisi | Aturan | Pesan jika gagal |
 |---|---|---|
 | uang_fisik | wajib | "Uang fisik wajib diisi" |
-| uang_fisik | bilangan bulat 0–4.294.967.295 | "Uang fisik harus berupa angka" |
+| uang_fisik | bilangan bulat 0–2.147.483.647 (batas kolom `selisih`, S3-06) | "Uang fisik harus berupa angka" |
 | keterangan | wajib jika selisih > 10% total kas | "Keterangan wajib diisi karena selisih lebih dari 10%" |
 | keterangan | opsional jika selisih ≤ 10%, maks 16.000 karakter | "Keterangan maksimal 16.000 karakter" |
 | tanggal | satu tutup kasir per tanggal | "Tutup kasir hari ini sudah dilakukan" (toast kuning) |
