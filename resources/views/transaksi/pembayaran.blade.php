@@ -8,6 +8,7 @@
     - tampilkanInfoQRIS()             : "Silakan scan QRIS di meja" (setelah prosesQRIS)
     - tampilkanTombolKonfirmasi()     : tombol "Konfirmasi Pembayaran Diterima" (konfirmasiQRIS)
     - tampilkanStruk(transaksi)       : halaman transaksi/struk
+    Midtrans Sandbox aktif dan tagihan berjalan (S3-07): bagian QRIS diganti transaksi/qris-midtrans.
     Harus di-include di dalam x-data transaksi/index.
 --}}
 @php
@@ -15,7 +16,13 @@
 @endphp
 
 {{-- Form tanpa isi; tombolnya ada di dalam modal (atribut form="..."), karena form tidak boleh bersarang --}}
+@if ($midtransAktif)
+    {{-- Midtrans (S3-07): semua tombol QRIS dinonaktifkan setelah diklik, supaya tidak membuat 2 tagihan --}}
+    <form id="form-qris" method="POST" action="{{ route('transaksi.qris') }}" class="hidden"
+        x-on:submit="document.querySelectorAll('[form=form-qris]').forEach((tombol) => tombol.disabled = true)">@csrf</form>
+@else
 <form id="form-qris" method="POST" action="{{ route('transaksi.qris') }}" class="hidden">@csrf</form>
+@endif
 <form id="form-batal-bayar" method="POST" action="{{ route('transaksi.batal') }}" class="hidden">@csrf</form>
 
 <div x-show="bukaBayar" x-cloak
@@ -101,6 +108,12 @@
             </div>
         </form>
 
+        @if ($tagihanQRIS !== null)
+        {{-- Midtrans Sandbox (S3-07): QR dinamis + pengecekan status otomatis --}}
+        <div x-show="metodePembayaran === 'QRIS'">
+            @include('transaksi.qris-midtrans')
+        </div>
+        @else
         {{-- tampilkanInfoQRIS() dan tampilkanTombolKonfirmasi() --}}
         <div x-show="metodePembayaran === 'QRIS'" class="mt-5">
             <div class="flex flex-col items-center gap-3 rounded-xl border border-line p-6 text-center">
@@ -118,6 +131,7 @@
                 <x-button type="submit" ukuran="lg">Konfirmasi Pembayaran Diterima</x-button>
             </form>
         </div>
+        @endif
 
         {{-- Belum memilih metode: Batal tetap tersedia --}}
         <div x-show="metodePembayaran === ''" class="mt-5 flex justify-end">

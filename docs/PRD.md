@@ -16,7 +16,7 @@ perbedaannya harus ditanyakan.
 | Pengguna | Pemilik Toko (Admin) dan Karyawan (Kasir) |
 | Layar | Desktop/laptop minimal 1366×768 dan tablet landscape |
 | Bahasa | Bahasa Indonesia |
-| Batasan | QRIS statis di meja (konfirmasi manual kasir), struk digital di layar, butuh internet |
+| Batasan | QRIS statis di meja (konfirmasi manual kasir), struk digital di layar, butuh internet. Tambahan S3-07 (**permintaan dosen di luar SRS**): QRIS dinamis lewat Midtrans **Sandbox**, aktif hanya jika `MIDTRANS_AKTIF=true` (lihat 4.4 poin 4) |
 
 ## 2. Fitur dan Pembagian Sprint
 
@@ -28,6 +28,7 @@ perbedaannya harus ditanyakan.
 | SCP-004 | Mengelola Data Bahan Baku & Resep | Admin | Sprint 2 |
 | SCP-002 | Mengelola Transaksi Penjualan | Kasir dan Admin | Sprint 2 |
 | SCP-005 | Mengelola Laporan & Keuangan | Admin | Sprint 3 |
+| — | Pembayaran QRIS Midtrans Sandbox (S3-07, permintaan dosen di luar SRS) | Kasir dan Admin | Sprint 3 |
 | — | Pengujian white box dan black box, perbaikan | — | Sprint 4 |
 
 Hak akses (SRS 2.4 dan 5.1.3): **Kasir** hanya SCP-001 dan SCP-002. **Admin** semua fitur.
@@ -283,6 +284,18 @@ Tanpa diskon, tanpa tombol cetak.
      `simpanTransaksi()`.
    - **QRIS**: `prosesQRIS()` menandai menunggu konfirmasi → "Silakan scan QRIS di meja" +
      "Konfirmasi Pembayaran Diterima" → `konfirmasiQRIS()` → `simpanTransaksi()`.
+   - **QRIS Midtrans Sandbox** (S3-07, permintaan dosen di luar SRS; hanya jika `MIDTRANS_AKTIF=true`
+     dan `MIDTRANS_SERVER_KEY` terisi, deviasi PROGRESS No 103–114):
+     `prosesQRIS()` membuat tagihan Midtrans (`MidtransQRIS::buatTagihan()`, total dari server, berlaku
+     15 menit) → layar QR (gambar QR, Total Tagihan, "Berlaku sampai HH:mm WIB", status, "Salin Tautan
+     QR", "Batal") → browser memanggil `cekStatusQRIS()` tiap 10 detik (20 detik setelah 3 kali gagal;
+     berhenti saat tab tidak terlihat atau status final; hanya membaca) → lunas → `konfirmasiQRIS()`
+     dikirim otomatis satu kali, server mengecek ulang status, order_id, dan nominal ke Midtrans →
+     `simpanTransaksi()` → struk. Satu pembayaran hanya menjadi satu transaksi (kunci cache + penanda).
+     Selama tagihan berjalan keranjang dan Tunai diblokir. Lunas tetapi stok habis → tidak disimpan,
+     dicatat di log, tombol "Coba Simpan Lagi". Batal: sudah lunas → disimpan; menunggu → dibatalkan di
+     Midtrans. Tanpa webhook dan tanpa migration (`order_id` hanya di session). QR sandbox tidak boleh
+     dibayar dengan aplikasi asli (risiko, PROGRESS No 114).
    - **Batal** → `batalkanPembayaran()`: kembali ke POS, keranjang tetap.
 5. **simpanTransaksi()** dalam satu DB transaction: kunci baris bahan baku, validasi ulang stok,
    simpan `transaksi` dan satu baris `detail_transaksi` per baris keranjang (harga dari DB, dengan
@@ -435,7 +448,7 @@ ValidasiStokController «use» Resep; Menu 1–0..* Resep; Resep 0..*–1 BahanB
 Catatan implementasi (rincian di deviasi PROGRESS No 52–72):
 - Route: `GET /transaksi` index; `POST /transaksi/keranjang/{idMenu}`; `PATCH`/`DELETE
   /transaksi/keranjang/{kunci}`; `POST /transaksi/tunai`, `/transaksi/qris`,
-  `/transaksi/qris/konfirmasi`, `/transaksi/batal`; `GET /transaksi/{id}/struk`.
+  `/transaksi/qris/konfirmasi`, `/transaksi/batal`; `GET /transaksi/{id}/struk`; S3-07: `GET /transaksi/qris/status`.
 - `hapusDariKeranjang(kunci)` memakai kunci baris (menu + catatan); tambahan `ubahJumlah()`.
 - `prosesTunai(Request)` membaca field `nominal`; `simpanTransaksi()` membaca metode dari session.
 - Method tambahan `struk(id)` menampilkan `tampilkanStruk(transaksi)`.
@@ -443,6 +456,18 @@ Catatan implementasi (rincian di deviasi PROGRESS No 52–72):
   `buangMenuTidakTersedia()`, `pesanStokGagal()`; `ValidasiStokController::getBahanKurang()`,
   `BahanBaku::keSeperseratus()`.
 - Tipe float untuk uang diimplementasikan sebagai int; stok/takaran dihitung dalam seperseratus.
+
+Tambahan S3-07 (permintaan dosen di luar SRS, rincian di deviasi PROGRESS No 103–114):
+
+| Class | Stereotype / file | Atribut | Function |
+|---|---|---|---|
+| TransaksiController | «controller» (tambahan) | — | + cekStatusQRIS() (`GET /transaksi/qris/status`, JSON); `prosesQRIS()`, `konfirmasiQRIS()`, `batalkanPembayaran()` memakai Midtrans saat aktif |
+| MidtransQRIS | «service» `app/Services/MidtransQRIS.php`, tanpa route | ALAMAT_SANDBOX, MASA_BERLAKU_MENIT = 15 | + aktif(): bool, + buatTagihan(orderId, total): ?array, + cekStatus(orderId): ?array, + batalkan(orderId): bool, + isLunas(status, orderId, total): bool, + bacaStatus(status, orderId, total): string, + getGalat(): ?string, + nominalSama(grossAmount, total): bool |
+| PembayaranView | «view» `transaksi/qris-midtrans.blade.php` (+ komponen Alpine `qrisMidtrans` di `resources/js/app.js`) | — | + tampilkanQRMidtrans(), + tampilkanStatusPembayaran(), + salinTautanQR() |
+
+Relasi tambahan: TransaksiController «use» MidtransQRIS; MidtransQRIS → Midtrans Core API Sandbox (sistem luar).
+Pengaturan: `MIDTRANS_AKTIF` dan `MIDTRANS_SERVER_KEY` di `.env` (dibaca `config/services.php`); alamat sandbox
+ditulis tetap di kode.
 
 ### 5.6 Mengelola Laporan & Keuangan — Tutup Kasir, Pengeluaran, Dashboard, dan Laporan (SRS 4.5.2.5)
 | Class | Stereotype / file | Atribut | Function |
@@ -563,6 +588,27 @@ Konfirmasi hapus: "Yakin ingin menghapus bahan baku ini?", "Yakin ingin menghapu
 
 Informasi: "Uang Pas, tidak ada kembalian", "Uang kembalian tidak tersedia", "Silakan scan QRIS di meja".
 Pesan sukses: "Transaksi berhasil disimpan". Konfirmasi hapus item: "Hapus [Nama Menu] dari keranjang?".
+
+**QRIS Midtrans Sandbox (S3-07, permintaan dosen di luar SRS)**
+
+| Kondisi | Aturan | Pesan |
+|---|---|---|
+| membuat tagihan | Midtrans merespons | "Midtrans tidak merespons, coba lagi atau gunakan Tunai" |
+| key ditolak Midtrans (401) | tidak kembali diam-diam ke manual | "Server Key Midtrans ditolak, periksa pengaturan MIDTRANS_SERVER_KEY" |
+| cek status | Midtrans merespons | "Gagal mengecek status, mencoba lagi…" |
+| konfirmasi | status `settlement` | "Pembayaran QRIS belum diterima" |
+| QR habis | Midtrans menyatakan `expire` | "QR kedaluwarsa, silakan pilih QRIS lagi" |
+| dibatalkan (Batal, `cancel`/`deny`/`failure`) | — | "Pembayaran QRIS dibatalkan" |
+| order_id, payment_type, nominal, atau keranjang berbeda | harus sama dengan tagihan | "Pembayaran QRIS tidak sesuai dengan keranjang" |
+| lunas tetapi stok kurang | stok tidak boleh minus | "Pembayaran sudah diterima, tetapi stok [Nama Bahan] tidak mencukupi. Tambah stok lalu coba simpan lagi" |
+| lunas tetapi menu berubah | — | "Pembayaran sudah diterima, tetapi transaksi gagal disimpan. Periksa menu di keranjang lalu coba simpan lagi" |
+| batal saat Midtrans tidak merespons | tagihan tetap | "Midtrans tidak merespons, pembayaran QRIS belum dibatalkan. Coba lagi" |
+| tagihan tidak ditemukan (404) | tagihan dilepas, keranjang tetap | "Tagihan QRIS tidak ditemukan di Midtrans, silakan pilih QRIS lagi" |
+| batal > 5 menit setelah batas berlaku tanpa jawaban Midtrans | tagihan dilepas, keranjang tetap | "Tagihan QRIS dilepas tanpa jawaban Midtrans. Cek order di dashboard Midtrans" |
+| ubah keranjang / bayar Tunai saat tagihan berjalan | ditolak | "Selesaikan atau batalkan pembayaran QRIS terlebih dahulu" |
+
+Informasi layar QR: "Total Tagihan", "Berlaku sampai HH:mm WIB", "Menunggu pembayaran…", "Pembayaran diterima,
+menyimpan transaksi…", "Gambar QR gagal dimuat", "Salin tautan QR secara manual", toast "Tautan QR disalin".
 
 ### 6.5 Tutup Kasir (SRS 6.1 e.1–2, 6.2 e.1–2)
 | Input / kondisi | Aturan | Pesan jika gagal |

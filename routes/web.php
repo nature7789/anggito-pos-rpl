@@ -50,6 +50,8 @@ Route::middleware('auth')->group(function () {
         Route::post('tunai', [TransaksiController::class, 'prosesTunai'])->name('tunai');
         Route::post('qris', [TransaksiController::class, 'prosesQRIS'])->name('qris');
         Route::post('qris/konfirmasi', [TransaksiController::class, 'konfirmasiQRIS'])->name('qris.konfirmasi');
+        // Midtrans Sandbox (S3-07): dicek berkala oleh browser, hanya membaca status
+        Route::get('qris/status', [TransaksiController::class, 'cekStatusQRIS'])->name('qris.status');
         Route::post('batal', [TransaksiController::class, 'batalkanPembayaran'])->name('batal');
 
         // Struk digital (PembayaranView::tampilkanStruk); struk lama bisa dibuka Kasir dan Admin

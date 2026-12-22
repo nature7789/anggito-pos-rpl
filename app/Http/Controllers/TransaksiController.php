@@ -7,11 +7,18 @@ use App\Models\DetailTransaksi;
 use App\Models\Menu;
 use App\Models\Resep;
 use App\Models\Transaksi;
+use App\Services\MidtransQRIS;
+use Carbon\Carbon;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -27,6 +34,12 @@ use Illuminate\View\View;
  *                       'Tunai' sesaat sebelum simpanTransaksi() di prosesTunai()
  *   struk_terakhir    : [id_transaksi, nominal_diterima, kembalian] untuk struk terakhir,
  *                       karena uang diterima dan kembalian tidak disimpan di database
+ *   qris_midtrans     : tagihan Midtrans Sandbox yang sedang berjalan (S3-07):
+ *                       [order_id, total, sidik (hash keranjang), url_qr, berlaku_sampai, gagal_simpan]
+ *
+ * Midtrans (S3-07) hanya dipakai jika MidtransQRIS::aktif(). Transaksi baru disimpan setelah lunas,
+ * jadi tabel transaksi, laporan, dan tutup kasir tidak berubah. Satu pembayaran = satu transaksi:
+ * konfirmasiQRIS() memakai Cache::lock per order_id dan penanda "qris-selesai:{order_id}".
  */
 class TransaksiController extends Controller
 {
@@ -36,13 +49,24 @@ class TransaksiController extends Controller
 
     private const KUNCI_STRUK = 'struk_terakhir';
 
+    private const KUNCI_QRIS = 'qris_midtrans';
+
+    private const PESAN_QRIS_BERJALAN = 'Selesaikan atau batalkan pembayaran QRIS terlebih dahulu';
+
+    private const PESAN_QRIS_TIDAK_DITEMUKAN = 'Tagihan QRIS tidak ditemukan di Midtrans, silakan pilih QRIS lagi';
+
+    // Batal boleh melepas tagihan tanpa jawaban Midtrans setelah batas berlaku QR + menit ini
+    private const MENIT_LEPAS_PAKSA = 5;
+
     private const JUMLAH_MAKSIMAL = 99;
 
     // Batas kolom int unsigned
     private const NOMINAL_MAKSIMAL = 4294967295;
 
-    public function __construct(private ValidasiStokController $validasiStok)
-    {
+    public function __construct(
+        private ValidasiStokController $validasiStok,
+        private MidtransQRIS $midtrans,
+    ) {
     }
 
     /**
@@ -50,7 +74,12 @@ class TransaksiController extends Controller
      */
     public function index(): View
     {
-        $this->buangMenuTidakTersedia();
+        $tagihan = $this->tagihanQRIS();
+
+        // Selama tagihan QRIS berjalan keranjang tidak diubah, supaya tetap sama dengan yang ditagih
+        if ($tagihan === null) {
+            $this->buangMenuTidakTersedia();
+        }
 
         $keranjang = self::ambilKeranjang();
         $daftarMenu = Menu::getMenuAktif();
@@ -78,7 +107,16 @@ class TransaksiController extends Controller
             'menuHabis' => $menuHabis,
             'keranjang' => $isiKeranjang,
             'totalHarga' => $this->hitungTotal(),
-            'menungguQRIS' => session(self::KUNCI_METODE) === 'QRIS' && $keranjang !== [],
+            'menungguQRIS' => ($tagihan !== null || session(self::KUNCI_METODE) === 'QRIS') && $keranjang !== [],
+            // Midtrans aktif: tombol QRIS dinonaktifkan setelah diklik (cegah 2 tagihan)
+            'midtransAktif' => $this->midtrans->aktif(),
+            // Data layar QR Midtrans; null jika Midtrans mati atau tidak ada tagihan
+            'tagihanQRIS' => $tagihan === null ? null : [
+                'total' => $tagihan['total'],
+                'url_qr' => $tagihan['url_qr'],
+                'berlaku_sampai' => $this->batasBerlaku($tagihan)->format('H:i'),
+                'gagal_simpan' => $tagihan['gagal_simpan'],
+            ],
         ]);
     }
 
@@ -88,6 +126,8 @@ class TransaksiController extends Controller
      */
     public function tambahKeKeranjang(Request $request, string $idMenu): RedirectResponse
     {
+        $this->tolakJikaQRISBerjalan();
+
         $menu = Menu::cariById($idMenu);
 
         if ($menu->status !== 'Aktif') {
@@ -149,6 +189,8 @@ class TransaksiController extends Controller
      */
     public function ubahJumlah(Request $request, string $kunci): RedirectResponse
     {
+        $this->tolakJikaQRISBerjalan();
+
         $keranjang = self::ambilKeranjang();
         abort_unless(isset($keranjang[$kunci]), 404);
 
@@ -188,6 +230,8 @@ class TransaksiController extends Controller
      */
     public function hapusDariKeranjang(string $kunci): RedirectResponse
     {
+        $this->tolakJikaQRISBerjalan();
+
         $keranjang = self::ambilKeranjang();
 
         abort_unless(isset($keranjang[$kunci]), 404);
@@ -206,6 +250,9 @@ class TransaksiController extends Controller
      */
     public function prosesTunai(Request $request): RedirectResponse
     {
+        // Tagihan QRIS yang masih berjalan bisa dibayar pelanggan, jadi Tunai menunggu sampai selesai/batal
+        $this->tolakJikaQRISBerjalan();
+
         session()->forget(self::KUNCI_METODE);
         $this->validasiKeranjang();
 
@@ -250,18 +297,97 @@ class TransaksiController extends Controller
      */
     public function prosesQRIS(): RedirectResponse
     {
+        if (! $this->midtrans->aktif()) {
+            $this->validasiKeranjang();
+
+            session()->put(self::KUNCI_METODE, 'QRIS');
+
+            return redirect()->route('transaksi.index');
+        }
+
+        // Midtrans (S3-07): klik berulang tidak membuat tagihan baru selama tagihan lama berjalan
+        if ($this->tagihanQRIS() !== null) {
+            return redirect()->route('transaksi.index');
+        }
+
         $this->validasiKeranjang();
 
+        // Nominal tagihan selalu dihitung server, bukan dari browser
+        $total = $this->hitungTotal();
+        $orderId = $this->buatOrderId();
+        $berlakuSampai = now()->addMinutes(MidtransQRIS::MASA_BERLAKU_MENIT);
+
+        $tagihan = $this->midtrans->buatTagihan($orderId, $total);
+        if ($tagihan === null) {
+            $this->tolakPembayaran($this->pesanGagalMidtrans('Midtrans tidak merespons, coba lagi atau gunakan Tunai'));
+        }
+
+        session()->put(self::KUNCI_QRIS, [
+            'order_id' => $orderId,
+            'total' => $total,
+            'sidik' => $this->sidikKeranjang(),
+            'url_qr' => $tagihan['url_qr'],
+            'berlaku_sampai' => $berlakuSampai->toIso8601String(),
+            'gagal_simpan' => null,
+        ]);
         session()->put(self::KUNCI_METODE, 'QRIS');
 
         return redirect()->route('transaksi.index');
     }
 
     /**
+     * Midtrans (S3-07): status tagihan QRIS untuk pengecekan berkala dari browser.
+     * Tidak menyimpan transaksi; hanya menghapus tagihan dari session jika Midtrans sendiri
+     * menyatakan kedaluwarsa atau batal. Jam server tidak dipakai untuk menyatakan kedaluwarsa.
+     * Status: tidak_ada | menunggu | lunas | kedaluwarsa | batal | tidak_sesuai | gagal_simpan | galat
+     */
+    public function cekStatusQRIS(): JsonResponse
+    {
+        $tagihan = $this->tagihanQRIS();
+
+        if ($tagihan === null) {
+            return response()->json(['status' => 'tidak_ada']);
+        }
+
+        // Sudah lunas tetapi gagal disimpan: browser berhenti mengecek dan menampilkan "Coba Simpan Lagi"
+        if ($tagihan['gagal_simpan'] !== null) {
+            return response()->json(['status' => 'gagal_simpan', 'pesan' => $tagihan['gagal_simpan']]);
+        }
+
+        $status = $this->midtrans->cekStatus($tagihan['order_id']);
+
+        if ($status === null && $this->lepasTagihanTidakDitemukan($tagihan)) {
+            return response()->json(['status' => 'tidak_ditemukan', 'pesan' => self::PESAN_QRIS_TIDAK_DITEMUKAN]);
+        }
+
+        if ($status === null) {
+            return response()->json([
+                'status' => 'galat',
+                'pesan' => $this->pesanGagalMidtrans('Gagal mengecek status, mencoba lagi…'),
+            ]);
+        }
+
+        $hasil = $this->midtrans->bacaStatus($status, $tagihan['order_id'], $tagihan['total']);
+
+        return response()->json(match ($hasil) {
+            MidtransQRIS::KEDALUWARSA => $this->akhiriTagihan() + ['status' => $hasil, 'pesan' => 'QR kedaluwarsa, silakan pilih QRIS lagi'],
+            MidtransQRIS::BATAL => $this->akhiriTagihan() + ['status' => $hasil, 'pesan' => 'Pembayaran QRIS dibatalkan'],
+            MidtransQRIS::TIDAK_SESUAI => ['status' => $hasil, 'pesan' => 'Pembayaran QRIS tidak sesuai dengan keranjang'],
+            default => ['status' => $hasil],
+        });
+    }
+
+    /**
      * Tombol "Konfirmasi Pembayaran Diterima" (sequence 4.6.2 langkah 29–35).
+     * Midtrans (S3-07): dikirim otomatis oleh browser saat status lunas, dan oleh tombol
+     * "Coba Simpan Lagi". Server mengecek ulang ke Midtrans sebelum menyimpan.
      */
     public function konfirmasiQRIS(): RedirectResponse
     {
+        if ($this->midtrans->aktif()) {
+            return $this->konfirmasiQRISMidtrans();
+        }
+
         // Konfirmasi hanya sah setelah QRIS dipilih (SRS 6.2 b.3)
         if (session(self::KUNCI_METODE) !== 'QRIS') {
             return redirect()->route('transaksi.index')->with('error', 'Metode pembayaran wajib dipilih');
@@ -269,24 +395,63 @@ class TransaksiController extends Controller
 
         $transaksi = $this->simpanTransaksi();
 
-        session()->put(self::KUNCI_STRUK, [
-            'id_transaksi' => $transaksi->id_transaksi,
-            'nominal_diterima' => null,
-            'kembalian' => null,
-        ]);
-
-        return redirect()->route('transaksi.struk', $transaksi->id_transaksi)
-            ->with('success', 'Transaksi berhasil disimpan');
+        return $this->keStrukQRIS($transaksi->id_transaksi);
     }
 
     /**
      * Tombol "Batal" di modal pembayaran: kembali ke POS, keranjang tetap.
+     * Midtrans (S3-07): status dicek dulu. Sudah lunas → disimpan, bukan dibatalkan.
      */
     public function batalkanPembayaran(): RedirectResponse
     {
-        session()->forget(self::KUNCI_METODE);
+        $tagihan = $this->tagihanQRIS();
 
-        return redirect()->route('transaksi.index');
+        if ($tagihan === null) {
+            session()->forget(self::KUNCI_METODE);
+
+            return redirect()->route('transaksi.index');
+        }
+
+        $pesanGagal = 'Midtrans tidak merespons, pembayaran QRIS belum dibatalkan. Coba lagi';
+        $status = $this->midtrans->cekStatus($tagihan['order_id']);
+
+        if ($status === null && $this->lepasTagihanTidakDitemukan($tagihan)) {
+            return redirect()->route('transaksi.index')->with('warning', self::PESAN_QRIS_TIDAK_DITEMUKAN);
+        }
+
+        // Midtrans tetap tidak merespons / menolak key lama setelah QR habis: kasir tidak boleh terkunci
+        if ($status === null && now()->greaterThan($this->batasBerlaku($tagihan)->addMinutes(self::MENIT_LEPAS_PAKSA))) {
+            Log::warning('Tagihan QRIS dilepas tanpa jawaban Midtrans, cek di dashboard Midtrans',
+                $this->dataLogQRIS($tagihan) + ['galat' => $this->midtrans->getGalat()]);
+            $this->akhiriTagihan();
+
+            return redirect()->route('transaksi.index')
+                ->with('warning', 'Tagihan QRIS dilepas tanpa jawaban Midtrans. Cek order di dashboard Midtrans');
+        }
+
+        if ($status === null) {
+            return redirect()->route('transaksi.index')->with('error', $this->pesanGagalMidtrans($pesanGagal));
+        }
+
+        $hasil = $this->midtrans->bacaStatus($status, $tagihan['order_id'], $tagihan['total']);
+
+        // Pelanggan sudah membayar dan belum pernah gagal disimpan: simpan transaksinya
+        if ($hasil === MidtransQRIS::LUNAS && $tagihan['gagal_simpan'] === null) {
+            return $this->konfirmasiQRISMidtrans();
+        }
+
+        // Sudah dibayar tetapi tidak bisa disimpan (stok habis / tidak sesuai): pilihan 3 a
+        if (in_array($hasil, [MidtransQRIS::LUNAS, MidtransQRIS::TIDAK_SESUAI], true)) {
+            Log::warning('QRIS lunas dibatalkan kasir, perlu refund manual', $this->dataLogQRIS($tagihan));
+        }
+
+        if ($hasil === MidtransQRIS::MENUNGGU && ! $this->midtrans->batalkan($tagihan['order_id'])) {
+            return redirect()->route('transaksi.index')->with('error', $this->pesanGagalMidtrans($pesanGagal));
+        }
+
+        $this->akhiriTagihan();
+
+        return redirect()->route('transaksi.index')->with('success', 'Pembayaran QRIS dibatalkan');
     }
 
     /**
@@ -451,6 +616,239 @@ class TransaksiController extends Controller
         $redirect = redirect()->route('transaksi.index');
 
         throw new HttpResponseException($pesan !== null ? $redirect->with('error', $pesan) : $redirect);
+    }
+
+    /**
+     * Struk setelah QRIS disimpan (tanpa uang diterima dan kembalian).
+     */
+    private function keStrukQRIS(int $idTransaksi): RedirectResponse
+    {
+        session()->put(self::KUNCI_STRUK, [
+            'id_transaksi' => $idTransaksi,
+            'nominal_diterima' => null,
+            'kembalian' => null,
+        ]);
+
+        return redirect()->route('transaksi.struk', $idTransaksi)
+            ->with('success', 'Transaksi berhasil disimpan');
+    }
+
+    /**
+     * Midtrans (S3-07): satu pembayaran hanya boleh menjadi satu transaksi. Permintaan yang datang
+     * bersamaan (klik ganda, dua tab) menunggu kunci; yang datang belakangan menemukan penanda.
+     */
+    private function konfirmasiQRISMidtrans(): RedirectResponse
+    {
+        $tagihan = $this->tagihanQRIS();
+
+        if ($tagihan === null) {
+            return redirect()->route('transaksi.index')->with('error', 'Metode pembayaran wajib dipilih');
+        }
+
+        try {
+            return Cache::lock('qris:'.$tagihan['order_id'], 30)
+                ->block(15, fn () => $this->simpanQRISMidtrans($tagihan));
+        } catch (LockTimeoutException) {
+            // Permintaan lain masih menyimpan; pengecekan berkala akan melanjutkan
+            return redirect()->route('transaksi.index');
+        }
+    }
+
+    /**
+     * Dijalankan di dalam kunci: cek penanda → cek ulang status, order_id, dan nominal ke Midtrans
+     * → cek keranjang sama dengan yang ditagih → simpanTransaksi() → pasang penanda.
+     *
+     * @param  array<string, mixed>  $tagihan
+     */
+    private function simpanQRISMidtrans(array $tagihan): RedirectResponse
+    {
+        $orderId = $tagihan['order_id'];
+        $idSelesai = Cache::get('qris-selesai:'.$orderId);
+
+        if ($idSelesai !== null) {
+            // Session request ini dibaca sebelum request lain selesai, jadi masih berisi keranjang lama
+            session()->forget([self::KUNCI_KERANJANG, self::KUNCI_QRIS, self::KUNCI_METODE]);
+
+            return $this->keStrukQRIS((int) $idSelesai);
+        }
+
+        $status = $this->midtrans->cekStatus($orderId);
+
+        if ($status === null && $this->lepasTagihanTidakDitemukan($tagihan)) {
+            return redirect()->route('transaksi.index')->with('error', self::PESAN_QRIS_TIDAK_DITEMUKAN);
+        }
+
+        if ($status === null) {
+            return redirect()->route('transaksi.index')
+                ->with('error', $this->pesanGagalMidtrans('Gagal mengecek status, mencoba lagi…'));
+        }
+
+        $hasil = $this->midtrans->bacaStatus($status, $orderId, $tagihan['total']);
+
+        if ($hasil === MidtransQRIS::MENUNGGU) {
+            return redirect()->route('transaksi.index')->with('error', 'Pembayaran QRIS belum diterima');
+        }
+
+        if ($hasil === MidtransQRIS::KEDALUWARSA || $hasil === MidtransQRIS::BATAL) {
+            $this->akhiriTagihan();
+
+            return redirect()->route('transaksi.index')->with('error', $hasil === MidtransQRIS::KEDALUWARSA
+                ? 'QR kedaluwarsa, silakan pilih QRIS lagi'
+                : 'Pembayaran QRIS dibatalkan');
+        }
+
+        // Nominal/order tidak cocok, atau keranjang/harga berubah sejak tagihan dibuat
+        if ($hasil === MidtransQRIS::TIDAK_SESUAI
+            || $this->sidikKeranjang() !== $tagihan['sidik']
+            || $this->hitungTotal() !== $tagihan['total']) {
+            return $this->tandaiGagalSimpan($tagihan, 'Pembayaran QRIS tidak sesuai dengan keranjang');
+        }
+
+        session()->put(self::KUNCI_METODE, 'QRIS');
+
+        try {
+            $transaksi = $this->simpanTransaksi();
+        } catch (HttpResponseException) {
+            // Stok habis / menu berubah setelah pelanggan membayar: transaksi dibatalkan (rollback)
+            $bahanKurang = $this->validasiStok->getBahanKurang();
+
+            return $this->tandaiGagalSimpan($tagihan, $bahanKurang !== null
+                ? "Pembayaran sudah diterima, tetapi stok {$bahanKurang} tidak mencukupi. Tambah stok lalu coba simpan lagi"
+                : 'Pembayaran sudah diterima, tetapi transaksi gagal disimpan. Periksa menu di keranjang lalu coba simpan lagi');
+        }
+
+        Cache::put('qris-selesai:'.$orderId, $transaksi->id_transaksi, now()->addDay());
+        session()->forget(self::KUNCI_QRIS);
+
+        return $this->keStrukQRIS($transaksi->id_transaksi);
+    }
+
+    /**
+     * Pembayaran sudah diterima Midtrans tetapi tidak bisa disimpan. Tagihan tetap ada supaya
+     * kasir bisa "Coba Simpan Lagi" (setelah stok ditambah) atau Batal (dicatat perlu refund).
+     *
+     * @param  array<string, mixed>  $tagihan
+     */
+    private function tandaiGagalSimpan(array $tagihan, string $pesan): RedirectResponse
+    {
+        Log::warning('QRIS lunas tetapi transaksi gagal disimpan', $this->dataLogQRIS($tagihan) + ['alasan' => $pesan]);
+
+        session()->put(self::KUNCI_QRIS.'.gagal_simpan', $pesan);
+
+        return redirect()->route('transaksi.index')->with('error', $pesan);
+    }
+
+    /**
+     * Midtrans menjawab tagihan tidak ditemukan (404): tagihan dilepas dari session supaya kasir
+     * tidak terkunci, dan dicatat di log. Keranjang tetap. False jika galatnya bukan 404.
+     *
+     * @param  array<string, mixed>  $tagihan
+     */
+    private function lepasTagihanTidakDitemukan(array $tagihan): bool
+    {
+        if ($this->midtrans->getGalat() !== MidtransQRIS::GALAT_TIDAK_DITEMUKAN) {
+            return false;
+        }
+
+        Log::warning('Tagihan QRIS tidak ditemukan di Midtrans, tagihan dilepas', $this->dataLogQRIS($tagihan));
+        $this->akhiriTagihan();
+
+        return true;
+    }
+
+    /**
+     * Batas berlaku QR (WIB) yang tersimpan saat tagihan dibuat.
+     *
+     * @param  array<string, mixed>  $tagihan
+     */
+    private function batasBerlaku(array $tagihan): Carbon
+    {
+        return Carbon::parse($tagihan['berlaku_sampai'])->timezone(config('app.timezone'));
+    }
+
+    /**
+     * Tagihan Midtrans yang sedang berjalan, atau null (tidak ada tagihan / Midtrans mati).
+     *
+     * @return array{order_id: string, total: int, sidik: string, url_qr: string, berlaku_sampai: string, gagal_simpan: ?string}|null
+     */
+    private function tagihanQRIS(): ?array
+    {
+        if (! $this->midtrans->aktif()) {
+            return null;
+        }
+
+        $tagihan = session(self::KUNCI_QRIS);
+
+        if (! is_array($tagihan) || ! isset($tagihan['order_id'], $tagihan['total'], $tagihan['sidik'])) {
+            return null;
+        }
+
+        return $tagihan + ['url_qr' => '', 'berlaku_sampai' => '', 'gagal_simpan' => null];
+    }
+
+    /**
+     * Keranjang dan Tunai ditolak selama tagihan QRIS berjalan (keputusan 4).
+     */
+    private function tolakJikaQRISBerjalan(): void
+    {
+        if ($this->tagihanQRIS() !== null) {
+            throw new HttpResponseException(
+                redirect()->route('transaksi.index')->with('error', self::PESAN_QRIS_BERJALAN),
+            );
+        }
+    }
+
+    /**
+     * Menghapus tagihan QRIS dari session; keranjang tetap.
+     *
+     * @return array{}
+     */
+    private function akhiriTagihan(): array
+    {
+        session()->forget([self::KUNCI_QRIS, self::KUNCI_METODE]);
+
+        return [];
+    }
+
+    /**
+     * order_id unik: SPERA-{id_user}-{YmdHis}-{6 huruf acak}, maks. 50 karakter (batas Midtrans).
+     */
+    private function buatOrderId(): string
+    {
+        return 'SPERA-'.auth()->id().'-'.now()->format('YmdHis').'-'.Str::lower(Str::random(6));
+    }
+
+    /**
+     * Sidik keranjang: berubah jika baris, jumlah, atau catatan berubah.
+     */
+    private function sidikKeranjang(): string
+    {
+        return sha1((string) json_encode(self::ambilKeranjang()));
+    }
+
+    /**
+     * Key ditolak Midtrans (401) selalu diberitahukan, tidak diam-diam kembali ke manual (keputusan 5).
+     */
+    private function pesanGagalMidtrans(string $pesanLain): string
+    {
+        return $this->midtrans->getGalat() === MidtransQRIS::GALAT_KUNCI_DITOLAK
+            ? 'Server Key Midtrans ditolak, periksa pengaturan MIDTRANS_SERVER_KEY'
+            : $pesanLain;
+    }
+
+    /**
+     * Data log QRIS: tanpa Server Key dan tanpa isi respons Midtrans.
+     *
+     * @param  array<string, mixed>  $tagihan
+     * @return array<string, mixed>
+     */
+    private function dataLogQRIS(array $tagihan): array
+    {
+        return [
+            'order_id' => $tagihan['order_id'],
+            'total' => $tagihan['total'],
+            'id_user' => auth()->id(),
+        ];
     }
 
     private static function rupiah(int $nilai): string
