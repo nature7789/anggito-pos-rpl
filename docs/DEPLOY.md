@@ -232,6 +232,11 @@ dan `fileinfo` aktif. **Hapus `cek.php` segera setelah dicek.**
    - `app_spera/bootstrap/cache/packages.php` + `services.php` dan `app_spera/composer.lock`;
    - `app_spera/app/Http/Controllers/TutupKasirController.php` (perbaikan Temuan T1, S3-06).
    Tidak ada migration.
+   **Lokasi public untuk PDF (S3-08, 2026-12-23):** dompdf membutuhkan folder public. Di hosting
+   folder itu adalah `htdocs/` (bukan `app_spera/public`, yang memang tidak ada), dan
+   `app_spera/app/Providers/AppServiceProvider.php` mengarahkan dompdf ke `public_path()`, yaitu
+   `htdocs/`. Unggah file itu bersama pembaruan; **jangan** membuat folder `app_spera/public`.
+   Tanpa file ini Ekspor PDF gagal (HTTP 500, di log: "Cannot resolve public path").
 7. Hapus isi `app_spera/storage/framework/views/` di server (jangan hapus foldernya)
    supaya tampilan lama tidak tersimpan di cache.
 8. Ulangi pengecekan di bagian 7. Tambahan Sprint 3: buka Laporan Laba Rugi, klik

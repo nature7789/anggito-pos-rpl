@@ -398,6 +398,32 @@ class LaporanTest extends TestCase
         $this->assertDirectoryDoesNotExist($folder);
     }
 
+    public function test_ekspor_pdf_jalan_saat_folder_public_dipindah_seperti_hosting(): void
+    {
+        // Seperti hosting: kode di app_spera/ tanpa folder public, folder publik = htdocs/
+        // (htdocs/index.php memanggil usePublicPath). base_path('public') tidak boleh dipakai dompdf.
+        $tmp = storage_path('framework/testing/hosting-'.uniqid());
+        mkdir($tmp.'/htdocs', 0777, true);
+        mkdir($tmp.'/app_spera', 0777, true);
+
+        try {
+            $this->app->setBasePath($tmp.'/app_spera');
+            $this->app->usePublicPath($tmp.'/htdocs');
+            $this->assertDirectoryDoesNotExist(base_path('public'));
+
+            $this->jual('2026-12-22 10:00:00', ['Aren Latte' => 1]);
+
+            $respons = $this->actingAs($this->admin)->get(route('laporan.ekspor-pdf', 'harian'));
+
+            $respons->assertOk()->assertHeader('Content-Type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF-', $respons->getContent());
+            $this->assertStringContainsString('(Rp 19.000)', $this->teksPdf($respons->getContent()));
+            $this->assertSame(realpath($tmp.'/htdocs'), realpath(config('dompdf.public_path')));
+        } finally {
+            \Illuminate\Support\Facades\File::deleteDirectory($tmp);
+        }
+    }
+
     public function test_ekspor_pdf_satu_bulan_ramai_selesai_maksimal_3_detik(): void
     {
         // SRS 5.1.2.1 d. Data uji: 1–22 Des × 40 transaksi (= 880, 3 menu per transaksi) + 60 pengeluaran

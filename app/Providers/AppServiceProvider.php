@@ -24,5 +24,13 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->isProduction()) {
             URL::forceScheme('https');
         }
+
+        // dompdf memakai base_path('public') jika dompdf.public_path kosong. Di hosting folder itu
+        // tidak ada (isi public ada di htdocs/, diatur usePublicPath di htdocs/index.php), sehingga
+        // Ekspor PDF gagal "Cannot resolve public path". Nilainya diisi saat dompdf dibuat, supaya
+        // selalu mengikuti lokasi public yang berlaku.
+        $this->app->beforeResolving('dompdf', function (): void {
+            config(['dompdf.public_path' => $this->app->publicPath()]);
+        });
     }
 }
