@@ -236,6 +236,7 @@ dan `fileinfo` aktif. **Hapus `cek.php` segera setelah dicek.**
    supaya tampilan lama tidak tersimpan di cache.
 8. Ulangi pengecekan di bagian 7. Tambahan Sprint 3: buka Laporan Laba Rugi, klik
    **Ekspor PDF**, dan pastikan PDF terunduh dalam waktu ≤ 3 detik (SRS 5.1.2.1 d).
+9. **S3-07 (QRIS Midtrans Sandbox, permintaan dosen di luar SRS):** ikuti bagian 10.
 
 ---
 
@@ -250,3 +251,96 @@ dan `fileinfo` aktif. **Hapus `cek.php` segera setelah dicek.**
 | Error 419 "Page Expired" saat login | sesi/cookie | Pastikan tabel `sessions` ada dan buka situs lewat `https://` |
 | Gambar menu tidak tampil | `FILESYSTEM_PUBLIC_ROOT` tidak diisi, atau folder `uploads/menu` tidak ada | Isi `FILESYSTEM_PUBLIC_ROOT=uploads`; buat folder `htdocs/uploads/menu` |
 | Halaman "Welcome" InfinityFree masih muncul | file bawaan belum dihapus | Hapus `index2.html` / `index.html` di `htdocs` (bagian 6a) |
+| QRIS tetap "Silakan scan QRIS di meja" padahal Midtrans diaktifkan | `MIDTRANS_AKTIF` bukan `true` atau `MIDTRANS_SERVER_KEY` kosong | Periksa dua baris di `app_spera/.env`; key kosong tercatat di `laravel.log` ("Midtrans tidak dipakai: MIDTRANS_SERVER_KEY kosong…") |
+| "Server Key Midtrans ditolak, periksa pengaturan MIDTRANS_SERVER_KEY" | key salah, key bukan dari akun Sandbox, atau izin key kurang | Salin ulang Server Key **Sandbox**; pastikan izin Core API (Write) dan Cancel transaction (Write) (bagian 10.1) |
+| "Midtrans tidak merespons, coba lagi atau gunakan Tunai" terus-menerus | hosting tidak bisa menghubungi `api.sandbox.midtrans.com`, atau QRIS belum aktif di akun Sandbox | Ulangi tes koneksi (bagian 10.2); cek `laravel.log` baris "Midtrans gagal" (kode HTTP); aktifkan QRIS di dashboard Sandbox |
+| Status tidak pernah berubah dari "Menunggu pembayaran…" | tab tidak aktif (pengecekan berhenti), atau QR belum dibayar di Simulator | Biarkan tab terbuka di depan; bayar lewat QRIS Simulator (bagian 10.5) |
+
+---
+
+## 10. QRIS Midtrans Sandbox (S3-07, permintaan dosen di luar SRS)
+
+Pembayaran QRIS dinamis lewat Midtrans **Sandbox** (uji coba, tanpa uang sungguhan). Tanpa webhook:
+server kita yang menanyakan status ke Midtrans, karena InfinityFree memblokir permintaan dari luar.
+Tidak ada paket composer baru dan tidak ada migration. Jika `MIDTRANS_AKTIF=false`, QRIS kembali
+dikonfirmasi manual seperti biasa.
+
+> **Risiko: QR sandbox jangan dibayar dengan aplikasi e-wallet atau m-banking asli.** Layar QR tidak
+> memuat peringatan, jadi sampaikan ini secara lisan setiap kali demo. Pembayaran hanya lewat
+> QRIS Simulator Midtrans (10.5).
+
+### 10.1 Persiapan di dashboard Midtrans
+1. Login ke dashboard Midtrans, pilih lingkungan **Sandbox** (bukan Production).
+2. Aktifkan metode pembayaran **QRIS** di pengaturan pembayaran Sandbox.
+3. Buka **Settings → Access Keys**, salin **Server Key** Sandbox. Awalannya bisa `SB-Mid-server-` atau
+   `Mid-server-`; keduanya diterima aplikasi.
+4. Pastikan Server Key punya izin:
+   - **Core API (Write)**: membuat tagihan QRIS dan membaca status;
+   - **Cancel transaction (Write)**: tombol Batal membatalkan tagihan.
+5. **Notification URL dibiarkan kosong** (tanpa webhook).
+
+Server Key bersifat rahasia: hanya ditulis di `.env`, tidak dikirim ke orang lain, tidak ditempel di
+dokumen, chat, screenshot, atau GitHub.
+
+### 10.2 Tes koneksi hosting (sekali, sebelum mengaktifkan)
+Buat sementara `htdocs/cek-midtrans.php` (tidak masuk repo, tanpa Server Key) yang memanggil
+`https://api.sandbox.midtrans.com/v2/cek-koneksi-spera/status` dengan cURL, lalu buka di browser.
+Lulus jika muncul HTTP 401 atau 404 dengan isi JSON dari Midtrans. HTTP 0, "Could not resolve host",
+atau "timed out" berarti hosting memblokir. **Hapus `cek-midtrans.php` segera setelah dicek.**
+Tes ini sudah lulus sebelum S3-07 dikerjakan.
+
+### 10.3 Mengisi `.env`
+Tambahkan dua baris ini di `deploy/htdocs/app_spera/.env` (laptop) **dan** `app_spera/.env` di hosting
+(unduh lewat FileZilla, ubah, unggah lagi; `APP_KEY` jangan diubah). Skrip build memakai ulang `.env`
+lama, jadi baris ini tidak muncul sendiri:
+```
+MIDTRANS_AKTIF=true
+MIDTRANS_SERVER_KEY=(Server Key Sandbox dari 10.1)
+```
+Alamat Midtrans tidak diatur di `.env`: aplikasi selalu memakai `https://api.sandbox.midtrans.com`.
+
+### 10.4 File yang diunggah
+Setelah `scripts\build-deploy.ps1`:
+
+| Yang berubah | Upload |
+|---|---|
+| class baru `MidtransQRIS` | `app_spera/app/Services/` (folder baru) |
+| controller transaksi | `app_spera/app/Http/Controllers/TransaksiController.php` |
+| config | `app_spera/config/services.php` |
+| route (`GET /transaksi/qris/status`) | `app_spera/routes/web.php` |
+| tampilan | `app_spera/resources/views/transaksi/` (termasuk `qris-midtrans.blade.php` baru) |
+| CSS/JS | **hapus dulu** `htdocs/build/` di server, lalu upload `build/` baru |
+
+Tidak perlu mengunggah `vendor/` dan tidak ada migration. Lalu hapus isi
+`app_spera/storage/framework/views/` di server (jangan hapus foldernya).
+
+### 10.5 Cara demo di hosting
+1. Login kasir, tambah menu ke keranjang, klik **Bayar → QRIS**.
+2. Layar QR tampil: gambar QR, Total Tagihan, "Berlaku sampai HH:mm WIB", "Menunggu pembayaran…".
+3. Klik **Salin Tautan QR** (muncul toast "Tautan QR disalin"; jika browser menolak, salin dari kotak
+   tautan yang muncul).
+4. Buka **QRIS Simulator Midtrans** (`https://simulator.sandbox.midtrans.com/v2/qris/index`) di tab lain,
+   tempel tautan QR, klik **Pay**.
+5. Kembali ke tab Spera POS dan biarkan terbuka. Dalam **sekitar 10 detik** status menjadi "Pembayaran
+   diterima, menyimpan transaksi…" lalu **struk QRIS muncul otomatis**.
+6. Opsional: tunjukkan order berstatus *settlement* di dashboard Midtrans Sandbox, dan baris
+   `transaksi` QRIS di phpMyAdmin.
+
+Catatan demo: pengecekan berhenti saat tab tidak terlihat dan berjalan lagi saat tab dibuka. QR berlaku
+15 menit. Batal saat masih menunggu membatalkan tagihan di Midtrans; keranjang tetap.
+
+### 10.6 Mematikan Midtrans
+Ubah `MIDTRANS_AKTIF=false` di `app_spera/.env` hosting. QRIS langsung kembali ke konfirmasi manual
+("Silakan scan QRIS di meja" + "Konfirmasi Pembayaran Diterima"); tidak perlu unggah ulang file.
+
+### 10.7 Log yang perlu dicek (`app_spera/storage/logs/laravel.log`, level warning)
+| Baris log | Arti |
+|---|---|
+| "Midtrans gagal" (aksi, order_id, kode HTTP) | Midtrans tidak merespons / menolak key; tanpa isi key |
+| "QRIS lunas tetapi transaksi gagal disimpan" | Sudah dibayar tetapi stok habis atau keranjang berubah; kasir bisa "Coba Simpan Lagi" |
+| "QRIS lunas dibatalkan kasir, perlu refund manual" | Dibayar tetapi dibatalkan; cek order di dashboard Midtrans |
+| "Tagihan QRIS tidak ditemukan di Midtrans, tagihan dilepas" | Midtrans menjawab 404; keranjang tetap |
+| "Tagihan QRIS dilepas tanpa jawaban Midtrans, cek di dashboard Midtrans" | Batal > 5 menit setelah QR habis saat Midtrans tidak menjawab; cek status order_id di dashboard |
+
+Keterbatasan (PROGRESS No 106): jika kasir logout atau sesi habis setelah pelanggan membayar,
+transaksi tidak tersimpan di POS; cek order di dashboard Midtrans Sandbox.

@@ -189,6 +189,20 @@ Pesan validasi tampil di bawah input terkait (teks `danger` 13px) dan toast erro
     (`primary` lg).
   - QRIS: kotak berisi ikon `qr-code`, "Silakan scan QRIS di meja"; tombol "Batal" dan
     "Konfirmasi Pembayaran Diterima" (`primary` lg).
+  - QRIS Midtrans Sandbox (S3-07, permintaan dosen di luar SRS; hanya saat Midtrans aktif dan tagihan
+    berjalan, partial `transaksi/qris-midtrans`) menggantikan kotak QRIS di atas, tanpa tombol konfirmasi
+    manual. Urutan dari atas: kotak bergaris `line` radius 12px berisi gambar QR 224×224px, "Total
+    Tagihan" + nominal 24px bold, "Berlaku sampai HH:mm WIB" (`muted`); kotak status `surface-alt`
+    (`aria-live`): "Menunggu pembayaran…" dengan titik `primary` berdenyut, "Pembayaran diterima, menyimpan
+    transaksi…" (`sage-dark`), pesan gagal/kedaluwarsa/batal (`danger`), "Gagal mengecek status, mencoba
+    lagi…" (`muted`); tombol `outline` "Salin Tautan QR" (ikon `copy`, rata kiri), "Batal" (outline), dan
+    "Coba Simpan Lagi" (`primary` lg, hanya saat lunas tetapi gagal disimpan). Tombol membungkus
+    (`flex-wrap`) di tablet. Gambar QR gagal dimuat → kotak `surface-alt` 224×224px dengan ikon `qr-code`,
+    "Gambar QR gagal dimuat", dan "Salin tautan QR untuk dibuka di QRIS Simulator." Clipboard ditolak
+    browser → input teks baca-saja "Salin tautan QR secara manual". Toast "Tautan QR disalin" memakai gaya
+    `x-toast` sukses, dibuat di partial karena dipicu dari browser. Tombol QRIS dan "Beralih ke QRIS"
+    dinonaktifkan setelah diklik. Tidak ada kotak peringatan "Mode uji coba" (dihapus atas keputusan
+    Ridho; risikonya dicatat di PROGRESS No 114). Saat Midtrans mati, tampilan QRIS sama seperti di atas.
 - **Struk** (`/transaksi/{id}/struk`): kartu putih maks 448px di tengah, bagian dipisah garis
   putus-putus `line`: "Spera Coffee" + "Tambak Boyo, Condong Catur"; No. Transaksi "#id",
   Tanggal (dd/mm/yyyy HH:mm), Kasir; daftar item (nama, subtotal, "jumlah × harga", catatan);
@@ -284,7 +298,7 @@ Ubah `pencil`, Hapus `trash-2`, Sukses `circle-check`, Error `circle-x`, Peringa
 Sembunyikan password `eye-off`, Kelola Data Bahan Baku & Resep `package`, Mapping Resep
 `book-open`, Transaksi Penjualan / Keranjang `shopping-cart`, Kurangi jumlah `minus`,
 Tunai `banknote`, QRIS `qr-code`, Tutup Kasir `wallet`, Pengeluaran Operasional `receipt`,
-Laporan Laba Rugi / pesan data kosong `file-text`, Ekspor PDF `file-down`. Ukuran 18–20px (ikon tutup toast 16px), stroke 1.75.
+Laporan Laba Rugi / pesan data kosong `file-text`, Ekspor PDF `file-down`, Salin Tautan QR `copy` (S3-07). Ukuran 18–20px (ikon tutup toast 16px), stroke 1.75.
 Ikon dipasang sekali saat halaman dimuat, sehingga elemen yang dibuat Alpine belakangan
 (mis. baris baru di form resep) memakai tombol teks, bukan ikon.
 

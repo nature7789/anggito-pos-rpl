@@ -1178,3 +1178,105 @@ Transaksi hasil uji tidak dihapus. Jangan memakai `migrate:fresh` dan jangan men
 
 Setelah uji manual, isi kolom **Hasil uji manual** dan ubah **Status** menjadi `Lulus` / `Gagal` +
 keterangan. Temuan gagal dicatat di catatan deviasi/temuan `PROGRESS.md`.
+
+---
+
+## S3-07 — Pembayaran QRIS Midtrans Sandbox (permintaan dosen di luar SRS)
+
+Tanggal uji otomatis: 2026-12-23 · Branch: `sprint3-midtrans`
+Lingkungan: PHP 8.3.30, Laravel 13, PHPUnit 12.5, database uji SQLite `:memory:`.
+Semua permintaan ke Midtrans dipalsukan dengan `Http::fake()` + `Http::preventStrayRequests()`;
+test memakai key palsu, `phpunit.xml` memaksa `MIDTRANS_AKTIF=false` dan key kosong untuk test lain.
+
+### 1. White box
+
+#### 1.1 Hasil `php artisan test`
+
+```
+Tests: 465 passed (1953 assertions)
+```
+
+| File test | Jumlah test | Yang diuji |
+|---|---|---|
+| File test Sprint 1–3 (tidak diubah) | 401 | Tetap lulus |
+| `tests/Feature/MidtransQRISTest.php` | 64 | Pengaturan `.env`, charge ke alamat sandbox dengan total server, klik berulang, Midtrans tidak merespons / 401 / 500, cek status (menunggu, lunas, galat, kedaluwarsa, batal, 404), verifikasi lunas dan `gross_amount` teks, satu pembayaran satu transaksi, stok habis setelah lunas + coba simpan lagi, blokir keranjang/Tunai, Batal, lepas paksa 5 menit, key tidak sampai ke browser/log, tampilan layar QR, mode mati |
+| **Jumlah** | **465** | **1953 assertions, semua lulus** |
+
+Jumlah test sudah termasuk data provider. Logika JavaScript layar QR (jeda 10/20 detik, berhenti saat tab
+tidak terlihat, satu pengecekan sekaligus, konfirmasi otomatis, salin tautan) tidak bisa diuji PHPUnit,
+sehingga diuji manual (BB-Q04, BB-Q08, BB-Q09). Basis path function S3-07 belum dihitung (Sprint 4).
+
+### 2. Black box
+
+Kolom dan aturan status sama dengan Sprint 3 bagian 2. Skenario dijalankan sebagai Kasir (`kasir1`) dengan
+`MIDTRANS_AKTIF=true` dan Server Key Sandbox, kecuali disebutkan lain. Contoh: 1 Aren Latte (Rp 19.000).
+
+#### 2.18 QRIS Midtrans Sandbox (di luar SRS; menyentuh SCP-002 g–i, 4.3.2, 4.6.2, 6.2 b.3–5)
+
+| Kode | Skenario | Data uji | Hasil yang diharapkan | Cara uji | Test otomatis | Hasil otomatis | Hasil uji manual | Status |
+|---|---|---|---|---|---|---|---|---|
+| BB-Q01 | Layar QR tampil | 1 Aren Latte → Bayar → QRIS | Gambar QR, Total Tagihan Rp 19.000, "Berlaku sampai HH:mm WIB" (15 menit), "Menunggu pembayaran…", "Salin Tautan QR", "Batal"; tanpa tombol konfirmasi manual; charge ke `api.sandbox.midtrans.com` dengan total dari server | Otomatis + Manual | `test_proses_qris_membuat_tagihan_sandbox_dengan_total_dari_server`, `test_layar_qr_midtrans_berisi_semua_bagian`, `test_cek_status_menunggu` | Sesuai | QR tampil (cek browser Ridho, 2026-12-23) | Lulus |
+| BB-Q02 | Dibayar di QRIS Simulator → struk otomatis | Salin tautan QR → QRIS Simulator → Pay, tab POS tetap terbuka | Dalam ±10 detik "Pembayaran diterima, menyimpan transaksi…", lalu struk QRIS + toast "Transaksi berhasil disimpan" tanpa klik apa pun | Otomatis + Manual | `test_cek_status_lunas_tidak_menyimpan_transaksi`, `test_konfirmasi_lunas_menyimpan_transaksi_dan_mengurangi_stok` | Sesuai | Dibayar di QRIS Simulator, struk muncul otomatis (cek browser Ridho, 2026-12-23) | Lulus |
+| BB-Q03 | Data tersimpan setelah lunas | Setelah BB-Q02, cek phpMyAdmin | 1 baris `transaksi` (total 19.000, metode QRIS, id_user kasir), detail sesuai keranjang, stok bahan berkurang sesuai resep; order *settlement* di dashboard Midtrans | Otomatis + Manual | `test_konfirmasi_lunas_menyimpan_transaksi_dan_mengurangi_stok` | Sesuai | | Menunggu uji manual |
+| BB-Q04 | Salin Tautan QR | Klik "Salin Tautan QR"; ulangi di browser yang menolak clipboard (mis. alamat `http://` bukan localhost) | Toast "Tautan QR disalin"; jika ditolak, kotak "Salin tautan QR secara manual" berisi tautan yang langsung terpilih | Manual | — (JavaScript) | — | | Menunggu uji manual |
+| BB-Q05 | Batal | (a) Batal saat menunggu; (b) bayar di Simulator lalu langsung Batal sebelum struk muncul; (c) `cancel`/`deny`/`failure` dari Midtrans | (a) Tagihan dibatalkan di Midtrans, toast "Pembayaran QRIS dibatalkan", keranjang tetap; (b) transaksi disimpan, struk tampil; (c) "Pembayaran QRIS dibatalkan" | Otomatis + Manual | `test_batal_saat_menunggu_membatalkan_tagihan_di_midtrans`, `test_batal_saat_sudah_lunas_menyimpan_transaksi`, `test_cek_status_batal_dari_midtrans` (3 kasus) | Sesuai | | Menunggu uji manual |
+| BB-Q06 | Keranjang dan Tunai diblokir | Saat menunggu, coba tambah menu / + / − / hapus / bayar Tunai (lewat tab lain) | "Selesaikan atau batalkan pembayaran QRIS terlebih dahulu"; keranjang tidak berubah | Otomatis + Manual | `test_keranjang_dan_tunai_diblokir_selama_tagihan_berjalan` | Sesuai | | Menunggu uji manual |
+| BB-Q07 | Klik QRIS berulang | Klik QRIS 2× cepat; kirim ulang form QRIS | Tombol QRIS nonaktif setelah klik pertama; hanya 1 tagihan (1 order di dashboard) | Otomatis + Manual | `test_klik_qris_berulang_tidak_membuat_tagihan_baru`, `test_tombol_qris_dinonaktifkan_setelah_diklik_saat_midtrans_aktif` | Sesuai | | Menunggu uji manual |
+| BB-Q08 | Halaman dibuka ulang / browser ditutup saat menunggu | Refresh halaman; tutup browser, bayar di Simulator, buka lagi `/transaksi` | Modal QR muncul lagi dan langsung mengecek; jika sudah dibayar, struk muncul | Otomatis + Manual | `test_layar_qr_midtrans_berisi_semua_bagian` (modal terbuka) | Sesuai | | Menunggu uji manual |
+| BB-Q09 | Jeda pengecekan | DevTools → Network, filter `qris/status`; pindah tab ±30 detik; matikan jaringan 3× | Permintaan tiap 10 detik; tidak ada permintaan saat tab tersembunyi, langsung cek saat kembali; setelah 3 kali gagal jeda 20 detik; tidak ada dua permintaan bersamaan | Manual | — (JavaScript) | — | | Menunggu uji manual |
+| BB-Q10 | QR kedaluwarsa | Buat QR, tunggu > 15 menit tanpa membayar | "QR kedaluwarsa, silakan pilih QRIS lagi" hanya setelah Midtrans menyatakan `expire` (jam server saja tidak cukup); keranjang tetap, bisa pilih QRIS lagi | Otomatis + Manual | `test_kedaluwarsa_hanya_jika_midtrans_menyatakan_expire`, `test_konfirmasi_saat_kedaluwarsa` | Sesuai | | Menunggu uji manual |
+| BB-Q11 | Stok habis setelah pelanggan membayar | Saat menunggu, admin menurunkan stok Susu UHT ke 5 lewat Kelola Bahan Baku; bayar di Simulator; lalu kembalikan stok dan klik "Coba Simpan Lagi"; ulangi dengan Batal | "Pembayaran sudah diterima, tetapi stok Susu UHT tidak mencukupi. Tambah stok lalu coba simpan lagi" + tombol "Coba Simpan Lagi"; tidak ada transaksi, stok tidak minus, baris log "QRIS lunas tetapi transaksi gagal disimpan". Setelah stok ditambah: struk. Batal: log "QRIS lunas dibatalkan kasir, perlu refund manual" | Otomatis + Manual | `test_stok_habis_setelah_lunas_lalu_coba_simpan_lagi`, `test_batal_setelah_gagal_simpan_dicatat_perlu_refund`, `test_layar_qr_setelah_gagal_simpan_mulai_dengan_pesan`, `test_menu_hidden_saat_menunggu_tetap_di_keranjang_dan_gagal_disimpan` | Sesuai | | Menunggu uji manual |
+| BB-Q12 | Satu pembayaran satu transaksi | Setelah lunas, buka POS di dua tab bersamaan / kirim ulang konfirmasi | Tetap 1 transaksi; tab kedua menuju struk yang sama atau "Metode pembayaran wajib dipilih" | Otomatis + Manual | `test_satu_pembayaran_hanya_satu_transaksi`, `test_konfirmasi_ditolak_jika_belum_lunas`, `test_konfirmasi_tanpa_tagihan_ditolak` | Sesuai | | Menunggu uji manual |
+| BB-Q13 | Data Midtrans tidak cocok | `gross_amount` "19001.00", "18999.99", "19000.50"; order_id lain; `payment_type` bukan qris; harga menu diubah saat menunggu | "Pembayaran QRIS tidak sesuai dengan keranjang"; tidak tersimpan. `gross_amount` teks dibandingkan persis ("19000.00" = 19.000; "1.9e4", "019000.00", "19000.001" ditolak) | Otomatis | `test_konfirmasi_ditolak_jika_data_midtrans_tidak_cocok` (5 kasus), `test_gross_amount_teks_dibandingkan_dengan_benar` (16 kasus), `test_harga_berubah_setelah_tagihan_dibuat_tidak_disimpan` | Sesuai | — | Lulus |
+| BB-Q14 | Midtrans tidak merespons | Charge putus / HTTP 500; cek status, konfirmasi, dan Batal saat putus; keranjang kosong | "Midtrans tidak merespons, coba lagi atau gunakan Tunai"; "Gagal mengecek status, mencoba lagi…"; "Midtrans tidak merespons, pembayaran QRIS belum dibatalkan. Coba lagi"; tagihan tetap; keranjang kosong → "Keranjang masih kosong" tanpa menghubungi Midtrans | Otomatis | `test_midtrans_tidak_merespons_saat_membuat_tagihan`, `test_server_error_midtrans_dianggap_tidak_merespons`, `test_cek_status_galat_saat_midtrans_tidak_merespons`, `test_konfirmasi_saat_midtrans_tidak_merespons`, `test_batal_saat_midtrans_tidak_merespons_tagihan_tetap`, `test_keranjang_kosong_tidak_membuat_tagihan` | Sesuai | — | Lulus |
+| BB-Q15 | Server Key ditolak (401) | Isi `.env` lokal dengan key salah, pilih QRIS | "Server Key Midtrans ditolak, periksa pengaturan MIDTRANS_SERVER_KEY"; tidak kembali ke konfirmasi manual; log "Midtrans gagal" tanpa isi key | Otomatis + Manual | `test_key_ditolak_midtrans_menampilkan_pesan_tanpa_kembali_ke_manual` | Sesuai | | Menunggu uji manual |
+| BB-Q16 | Server Key kosong / awalan berbeda | `MIDTRANS_AKTIF=true`, key kosong; key berawalan `Mid-server-` | Kosong: QRIS manual + log "Midtrans tidak dipakai: MIDTRANS_SERVER_KEY kosong…"; awalan `Mid-server-` tetap dipakai | Otomatis + Manual | `test_key_kosong_kembali_manual_dan_dicatat_di_log`, `test_key_berawalan_mid_server_juga_dipakai` | Sesuai | | Menunggu uji manual |
+| BB-Q17 | Tagihan tidak ditemukan (404) | Midtrans menjawab 404 saat cek status, konfirmasi, atau Batal | Tagihan dilepas, "Tagihan QRIS tidak ditemukan di Midtrans, silakan pilih QRIS lagi", log, keranjang tetap dan bisa diubah | Otomatis | `test_tagihan_tidak_ditemukan_saat_cek_status_dilepas`, `test_tagihan_tidak_ditemukan_saat_konfirmasi_dan_batal_dilepas` | Sesuai | — | Lulus |
+| BB-Q18 | Lepas paksa tanpa jawaban Midtrans | QR berlaku s.d. 14:15; Midtrans putus / 401; Batal pukul 14:20:00 lalu 14:20:01 | 14:20:00 tagihan tetap; 14:20:01 dilepas, "Tagihan QRIS dilepas tanpa jawaban Midtrans. Cek order di dashboard Midtrans", log berisi order_id dan total, keranjang tetap | Otomatis | `test_batal_melepas_tagihan_lima_menit_setelah_batas_berlaku` (2 kasus) | Sesuai | — | Lulus |
+| BB-Q19 | Midtrans dimatikan | `MIDTRANS_AKTIF=false`; juga saat tagihan sedang berjalan | Modal QRIS sama seperti S2-02 ("Silakan scan QRIS di meja" + "Konfirmasi Pembayaran Diterima"); tidak menghubungi Midtrans; keranjang tidak diblokir | Otomatis + Manual | `test_midtrans_mati_qris_tetap_manual_tanpa_menghubungi_midtrans`, `test_midtrans_mati_tampilan_qris_tetap_seperti_sebelumnya`, `test_midtrans_dimatikan_saat_tagihan_berjalan_kembali_ke_manual` | Sesuai | | Menunggu uji manual |
+| BB-Q20 | Keamanan key dan alamat | View Source halaman POS, respons `qris/status` di Network, `laravel.log`; tamu membuka `/transaksi/qris/status` | Server Key tidak muncul di mana pun; semua permintaan hanya ke `https://api.sandbox.midtrans.com`; tamu diarahkan ke login | Otomatis + Manual | `test_server_key_tidak_dikirim_ke_browser`, `test_semua_permintaan_hanya_ke_alamat_sandbox`, `test_tamu_tidak_bisa_cek_status`, `test_cek_status_tanpa_tagihan` | Sesuai | | Menunggu uji manual |
+| BB-Q21 | Gambar QR gagal dimuat | DevTools → Network → Block request URL gambar QR, refresh | Kotak "Gambar QR gagal dimuat" + "Salin tautan QR untuk dibuka di QRIS Simulator."; tidak kosong | Manual | — (event `error` gambar) | — | | Menunggu uji manual |
+| BB-Q22 | Tampilan tablet | DevTools → Toggle device, lebar 768–1279 px, layar QR terbuka | Gambar QR, total, status, dan tombol terbaca; tombol membungkus rapi | Manual | — | — | | Menunggu uji manual |
+| BB-Q23 | Demo di hosting | `https://sperapos.freehosting.dev` dengan `.env` hosting terisi (DEPLOY 10.3–10.5) | Sama dengan BB-Q01–Q03 di hosting; struk muncul sekitar 10 detik setelah Pay | Manual | — | — | | Menunggu uji manual |
+
+#### 2.19 Ringkasan black box S3-07
+
+| Fitur | Jumlah skenario | Otomatis saja | Otomatis + Manual | Manual saja | Lulus otomatis | Status Lulus | Menunggu uji manual |
+|---|---|---|---|---|---|---|---|
+| QRIS Midtrans Sandbox | 23 | 4 | 14 | 5 | 18 | 6 (4 otomatis saja + BB-Q01, BB-Q02) | 17 |
+
+#### 2.20 Catatan pencocokan
+
+1. S3-07 adalah permintaan dosen di luar SRS; SRS 2.5 / PRD 1 masih menyebut QRIS statis dengan
+   konfirmasi manual. Perbedaan dicatat di PROGRESS No 103–114.
+2. Tidak ada peringatan "Mode uji coba" di layar (dihapus atas keputusan Ridho). Risiko membayar QR
+   sandbox dengan aplikasi asli dicatat di PROGRESS No 114 dan DEPLOY 10.
+3. Feature test tidak menghubungi Midtrans sungguhan; bukti koneksi nyata lewat BB-Q01–Q03 dan BB-Q23.
+
+### 3. Panduan uji manual S3-07 (untuk Ridho)
+
+#### 3.1 Persiapan
+1. Ridho sendiri mengisi `.env` lokal: `MIDTRANS_AKTIF=true` dan `MIDTRANS_SERVER_KEY` (key Sandbox,
+   izin Core API (Write) dan Cancel transaction (Write), lihat DEPLOY 10.1). Jika config pernah di-cache:
+   `php artisan config:clear`.
+2. `npm run build` sudah dijalankan; buka DevTools (F12) untuk BB-Q09, BB-Q20, BB-Q21, BB-Q22.
+3. Siapkan tab QRIS Simulator: `https://simulator.sandbox.midtrans.com/v2/qris/index`.
+4. **QR sandbox jangan dibayar dengan aplikasi e-wallet atau m-banking asli.**
+
+#### 3.2 Urutan uji
+1. BB-Q03 (cek data dari transaksi BB-Q02), BB-Q04, BB-Q07, BB-Q06, BB-Q09, BB-Q22, BB-Q20.
+2. BB-Q05 (a), lalu (b).
+3. BB-Q08 (refresh, lalu tutup browser → bayar → buka lagi).
+4. BB-Q11 (perlu login admin di browser lain untuk mengubah stok; kembalikan stok sesudahnya).
+5. BB-Q12, BB-Q21, BB-Q10 (tunggu > 15 menit).
+6. BB-Q15 dan BB-Q16 (ubah key di `.env` lokal, kembalikan sesudahnya).
+7. BB-Q19 (`MIDTRANS_AKTIF=false`, kembalikan sesudahnya).
+8. BB-Q23 di hosting (DEPLOY 10).
+
+#### 3.3 Screenshot yang diambil
+- BB-Q01 (layar QR), BB-Q02 (QRIS Simulator + struk), BB-Q03 (phpMyAdmin + dashboard Midtrans)
+- BB-Q04 (toast), BB-Q06 (pesan blokir), BB-Q09 (tab Network), BB-Q11 (pesan + "Coba Simpan Lagi")
+- Hasil `php artisan test --filter=MidtransQRISTest`
+
+Setelah uji manual, isi kolom **Hasil uji manual** dan ubah **Status** menjadi `Lulus` / `Gagal` +
+keterangan. Temuan gagal dicatat di `PROGRESS.md`.
