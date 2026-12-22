@@ -292,7 +292,7 @@ Tanpa diskon, tanpa tombol cetak.
    terakhir + uang diterima dan kembalian (dari session, tidak disimpan di DB). Tombol
    "Transaksi Baru". Struk lama bisa dibuka Kasir dan Admin lewat URL.
 
-### 4.5 SCP-005 Laporan & Keuangan — SPRINT 3 (sedang dikerjakan)
+### 4.5 SCP-005 Laporan & Keuangan — SPRINT 3 (selesai di S3-01 s.d. S3-03)
 SRS 4.1 SCP-005 a–f, use case 4.3.5. Tutup kasir (selisih, anomali > 10%), pengeluaran
 operasional, dashboard (omzet hari ini, jumlah transaksi, menu terlaris), laporan laba rugi
 harian/mingguan/bulanan (Omzet − HPP − Biaya Operasional), ekspor PDF.
@@ -322,6 +322,28 @@ harian/mingguan/bulanan (Omzet − HPP − Biaya Operasional), ekspor PDF.
    pesan dan isian lama.
 3. Tanpa daftar, ubah, atau hapus pengeluaran (sesuai class diagram). Salah input dikoreksi
    pemilik lewat phpMyAdmin. Data pengeluaran dipakai laporan laba rugi (S3-03).
+
+**Dashboard dan Laporan Laba Rugi (selesai di S3-03, hanya Admin)** — SCP-005 d–f, sequence 4.6.5.
+Rincian deviasi di PROGRESS No 88–97.
+1. **Dashboard** (`/admin/dashboard`, `LaporanController::dashboard()`): omzet hari ini, jumlah
+   transaksi hari ini, dan 5 menu terlaris hari ini menurut jumlah porsi (seri → nama menu A–Z;
+   menu Hidden yang terjual ikut dihitung). Tanpa transaksi: angka 0 + "Belum ada data transaksi
+   untuk periode ini". Tanpa grafik.
+2. **Periode** (`/admin/laporan/laba-rugi/{periode}?tanggal=Y-m-d`): Harian = tanggal acuan;
+   Mingguan = Senin–Minggu yang memuat tanggal acuan; Bulanan = tanggal 1 s.d. akhir bulan.
+   Tanggal acuan kosong = hari ini; periode tidak dikenal = harian. Model dan function `hitung*`
+   menerima `CarbonPeriod` (tanggal awal–akhir).
+3. **Rumus**: Laba Bersih = Omzet − HPP − Biaya Operasional (boleh minus, tampil "−Rp X" merah).
+   Omzet = Σ `transaksi.total`; Biaya Operasional = Σ `pengeluaran_operasional.jumlah`.
+4. **HPP** = Σ jumlah terjual × `resep.jumlah_bahan` × `bahan_baku.harga_beli`, memakai resep dan
+   harga beli **saat ini** (laporan lama ikut berubah jika harga atau resep berubah). Dihitung dalam
+   seperseratus rupiah lalu dibulatkan **sekali** ke rupiah (,50 ke atas). Contoh: 1 Aren Latte =
+   6.399,45 → 6.399. Menu terjual tanpa resep → HPP 0 + peringatan.
+5. **Periode tanpa transaksi**: pesan "Belum ada data transaksi untuk periode ini", laporan tetap
+   tampil (biaya operasional, laba minus, rincian pengeluaran).
+6. **Ekspor PDF** (`/admin/laporan/laba-rugi/{periode}/pdf?tanggal=`, `eksporPDF(periode)`): memakai
+   `dataLaporan()` yang sama dengan layar, sehingga angka, pesan, dan peringatan selalu sama. Paket
+   `barryvdh/laravel-dompdf` ^3.1, font Helvetica, teks ASCII, tanpa folder `storage/fonts`.
 
 ---
 
@@ -422,7 +444,7 @@ Catatan implementasi (rincian di deviasi PROGRESS No 52–72):
   `BahanBaku::keSeperseratus()`.
 - Tipe float untuk uang diimplementasikan sebagai int; stok/takaran dihitung dalam seperseratus.
 
-### 5.6 Mengelola Laporan & Keuangan — Tutup Kasir dan Pengeluaran (SRS 4.5.2.5)
+### 5.6 Mengelola Laporan & Keuangan — Tutup Kasir, Pengeluaran, Dashboard, dan Laporan (SRS 4.5.2.5)
 | Class | Stereotype / file | Atribut | Function |
 |---|---|---|---|
 | TutupKasirView | «view» `tutup-kasir/index.blade.php` | uangFisik, keterangan | + tampilkanTotalTunaiIdeal(), + tampilkanSelisih(), + tampilkanPeringatanAnomali(), + tampilkanNotifikasi(pesan) |
@@ -431,7 +453,12 @@ Catatan implementasi (rincian di deviasi PROGRESS No 52–72):
 | Transaksi | «model» | (lihat 5.5) | + getTotalTunai(tanggal) |
 | PengeluaranView | «view» `pengeluaran/create.blade.php` | inputKategori, inputNominal (kolom `jumlah`), inputKeterangan, inputTanggal | + tampilkanFormPengeluaran(), + tampilkanPesanError(pesan), + tampilkanNotifikasi(pesan) |
 | PengeluaranController | «controller» | — | + create(), + store(request), - validasiInput(request): bool |
-| PengeluaranOperasional | «model» tabel `pengeluaran_operasional` | id_pengeluaran, id_user, kategori, tanggal, jumlah, keterangan | + simpan(), + getByPeriode(periode) (S3-03), + getTotal(periode) (S3-03) |
+| PengeluaranOperasional | «model» tabel `pengeluaran_operasional` | id_pengeluaran, id_user, kategori, tanggal, jumlah, keterangan | + simpan(), + getByPeriode(periode), + getTotal(periode) |
+| DashboardView | «view» `dashboard/admin.blade.php` (= DashboardAdminView) | omzetHariIni, jumlahTransaksi, menuTerlaris | + tampilkanRingkasan(), + tampilkanPesanKosong() |
+| LaporanLabaRugiView | «view» `laporan/laba-rugi.blade.php` (+ `laporan/pdf.blade.php`) | periode | + pilihPeriode(), + tampilkanLaporan(), + tombolEksporPDF() |
+| LaporanController | «controller» | — | + dashboard(), + labaRugi(periode), + eksporPDF(periode), - hitungOmzet(periode), - hitungHPP(periode), - hitungBiayaOperasional(periode), - hitungLabaBersih(periode) |
+| Transaksi | «model» | (lihat 5.5) | + getByPeriode(periode) |
+| DetailTransaksi | «model» | (lihat 5.2) | + hitungHPP(periode), + getMenuTerlaris(periode) |
 
 Sequence 4.6.5: index() → hitungTotalTunaiIdeal() → Transaksi::getTotalTunai(tanggal) →
 tampilkanTotalTunaiIdeal() → input uang fisik → hitungSelisih(uangFisik) → tampilkanSelisih() →
@@ -455,6 +482,24 @@ Catatan implementasi pengeluaran (rincian di deviasi PROGRESS No 82–87):
 - Konstanta `PengeluaranOperasional::KATEGORI`; atribut privat `$validator`; relasi `user()`
   dan `User::pengeluaranOperasional()`.
 - `getByPeriode()` dan `getTotal()` dibuat di S3-03.
+
+Sequence 4.6.5 (laporan): dashboard() → hitungOmzet → Transaksi::getByPeriode →
+DetailTransaksi::getMenuTerlaris → tampilkanRingkasan() / angka 0 + tampilkanPesanKosong();
+labaRugi(periode) → hitungOmzet → hitungHPP → hitungBiayaOperasional
+(PengeluaranOperasional::getTotal) → hitungLabaBersih → tampilkanLaporan(); eksporPDF(periode) → file PDF.
+
+Catatan implementasi laporan (rincian di deviasi PROGRESS No 88–97):
+- Route `GET /admin/dashboard` (`admin.dashboard`), `GET /admin/laporan/laba-rugi/{periode?}`
+  (`laporan.laba-rugi`), `GET /admin/laporan/laba-rugi/{periode}/pdf` (`laporan.ekspor-pdf`), role admin.
+- Function tambahan: `DetailTransaksi::getMenuTerjualTanpaResep(periode)`; helper privat
+  `buatPeriode()`, `dataLaporan()`, `jenisPeriode()`, `tanggalAcuan()`,
+  `DetailTransaksi::terjualDalamPeriode()`, `PengeluaranOperasional::dalamPeriode()`;
+  konstanta `LaporanController::PERIODE`; atribut privat `$transaksi`, `$omzet`, `$hpp`,
+  `$biayaOperasional` (dipakai ulang `hitungLabaBersih()`).
+- Pesan tanggal acuan memakai pesan pengeluaran: "Tanggal wajib diisi" (format salah) dan
+  "Tanggal tidak boleh melebihi hari ini". Peringatan: "HPP [Nama Menu] dihitung 0 karena belum
+  memiliki resep". Teks tambahan: "Tidak ada pengeluaran operasional pada periode ini", rumus +
+  "HPP dihitung dari resep dan harga beli saat ini.", "Dicetak: dd/mm/yyyy HH:mm WIB" (PDF).
 
 ---
 
@@ -557,5 +602,5 @@ Pesan sukses: "Pengeluaran berhasil dicatat".
 |---|---|---|
 | 1 | Data asli bahan baku, satuan, harga beli, dan takaran resep setiap menu — **Terjawab (2026-12-16):** data asli dari pemilik, dipakai di `BahanBakuSeeder` dan `ResepSeeder` (3.11) | 2 |
 | 2 | ERD transaksi tidak punya kolom uang diterima; struk menampilkan kembalian dari data session setelah simpan, atau kolom ditambah (SRS disesuaikan)? — **Terjawab (2026-12-16):** tidak disimpan di DB; uang diterima dan kembalian disimpan di session untuk struk terakhir, ERD tetap | 2 |
-| 3 | Cara menghitung HPP: harga_beli dianggap per satuan (per gram/ml/pcs)? — **Terjawab (2026-12-16):** ya, harga_beli per satuan dan satuan stok = satuan takaran; HPP = Σ jumlah_bahan × harga_beli. Cara pembulatan HPP ditentukan di Sprint 3 | 3 |
+| 3 | Cara menghitung HPP: harga_beli dianggap per satuan (per gram/ml/pcs)? — **Terjawab (2026-12-16):** ya, harga_beli per satuan dan satuan stok = satuan takaran; HPP = Σ jumlah_bahan × harga_beli. **Pembulatan (2026-12-22, S3-03):** dihitung tepat dalam seperseratus rupiah, dibulatkan sekali di total periode ke rupiah terdekat (,50 ke atas); memakai resep dan harga beli saat ini | 3 |
 | 4 | Menu "Cookies" (makanan) tidak masuk kategori Kopi/Non-Kopi, belum dimasukkan ke seeder | — |

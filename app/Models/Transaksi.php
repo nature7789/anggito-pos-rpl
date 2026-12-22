@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -61,6 +62,19 @@ class Transaksi extends Model
         return (int) static::where('metode_pembayaran', 'Tunai')
             ->whereDate('tanggal', $tanggal)
             ->sum('total');
+    }
+
+    /**
+     * Transaksi dalam satu periode (tanggal awal s.d. akhir, termasuk kedua ujung),
+     * urut menurut waktu. Dipakai untuk omzet dan jumlah transaksi (SCP-005 d–e).
+     */
+    public static function getByPeriode(CarbonPeriod $periode): Collection
+    {
+        return static::whereDate('tanggal', '>=', $periode->getStartDate()->toDateString())
+            ->whereDate('tanggal', '<=', $periode->getEndDate()->toDateString())
+            ->orderBy('tanggal')
+            ->orderBy('id_transaksi')
+            ->get();
     }
 
     /**

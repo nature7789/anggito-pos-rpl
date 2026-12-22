@@ -123,6 +123,7 @@ Format uang: `Rp 15.000` (titik pemisah ribuan, tanpa desimal).
   Dashboard), aktif juga saat membuka struk. Kedua dashboard punya kartu tautan cepat ke POS.
   Admin Sprint 3 (S3-01): + "Tutup Kasir" (ikon `wallet`, di bawah Kelola Data Bahan Baku & Resep).
   Admin Sprint 3 (S3-02): + "Pengeluaran Operasional" (ikon `receipt`, di bawah Tutup Kasir).
+  Admin Sprint 3 (S3-03): + "Laporan Laba Rugi" (ikon `file-text`, di bawah Pengeluaran Operasional).
 - Bagian bawah sidebar: chip pengguna (avatar inisial dalam lingkaran `primary-soft`,
   nama, role) dan tombol Logout bergaya outline.
 - Topbar: putih transparan, judul halaman di kiri, tanggal hari ini di kanan.
@@ -145,6 +146,12 @@ Kartu sambutan: "Selamat datang, [nama]" + role, dan kartu tautan cepat ke menu 
 untuk role tersebut. Jangan membuat angka omzet/grafik palsu; isi ringkasan dibuat di Sprint 3.
 Dashboard Admin Sprint 2: kartu tautan cepat "Kelola Data Menu" (`coffee`) dan
 "Kelola Data Bahan Baku & Resep" (`package`); kartu hanya tampil jika route-nya ada.
+Dashboard Admin Sprint 3 (S3-03, DashboardView): di bawah kartu sambutan, judul "Ringkasan Hari Ini
+(dd/mm/yyyy)" dan tiga kartu: "Omzet Hari Ini" (ikon `banknote`, 24px bold), "Jumlah Transaksi"
+(ikon `shopping-cart`), dan "Menu Terlaris" (ikon `coffee`, daftar bernomor maks 5 menu + "X porsi").
+Tanpa transaksi hari ini: angka 0, tanda "-" di kartu Menu Terlaris, dan kotak `surface-alt` bergaris
+`line` (ikon `file-text`) "Belum ada data transaksi untuk periode ini". Tanpa grafik (use case 4.3.5).
+Kartu tautan cepat tetap di bawahnya.
 
 ### 3.4 Kelola Data Menu (Sprint 1)
 - Header: judul "Kelola Data Menu" + tombol `primary` "+ Tambah Menu" di kanan.
@@ -238,6 +245,25 @@ Pesan validasi tampil di bawah input terkait (teks `danger` 13px) dan toast erro
 - Pesan validasi di bawah input terkait + toast error; isian lama tetap ada. Setelah simpan,
   form kosong lagi dan muncul toast sukses. Tanpa daftar pengeluaran.
 
+### 3.11 Laporan Laba Rugi dan PDF (S3-03)
+- Kolom tengah lebar maks 880px.
+- **Kartu pilihan periode** (`pilihPeriode()`): segmented control tiga tautan Harian / Mingguan /
+  Bulanan (yang aktif `primary`, lainnya `muted`) dan form GET berisi input "Tanggal" (`date`, `max`
+  hari ini) + tombol `outline` "Tampilkan".
+- **Kartu laporan** (`tampilkanLaporan()`): judul "Laporan Laba Rugi [Harian/Mingguan/Bulanan]" dan
+  rentang tanggal (dd/mm/yyyy atau dd/mm/yyyy – dd/mm/yyyy); tombol `primary` "Ekspor PDF" (ikon
+  `file-down`) di kanan (`tombolEksporPDF()`). Kotak pesan kosong sama dengan dashboard; peringatan
+  menu tanpa resep berupa kotak `warning-soft` (ikon `triangle-alert`). Daftar Omzet, HPP, Biaya
+  Operasional dipisah garis `line`; Laba Bersih 24px bold, `danger` dan diawali "−" jika minus.
+  Di bawahnya teks 13px `muted` berisi rumus laba dan catatan HPP.
+- **Kartu "Rincian Biaya Operasional"**: tabel Tanggal, Kategori, Keterangan ("-" jika kosong),
+  Nominal (rata kanan); kosong: "Tidak ada pengeluaran operasional pada periode ini".
+- **PDF** (A4): font bawaan Helvetica (Plus Jakarta Sans tidak didukung dompdf), teks hanya karakter
+  ASCII ("-" untuk minus dan rentang, bukan "−" atau "–"). Isi: "Spera Coffee", "Tambak Boyo, Condong
+  Catur", judul, "Periode: [nama] ([rentang])", pesan kosong / peringatan, ringkasan (laba minus
+  merah), rincian pengeluaran, catatan rumus dan HPP, "Dicetak: dd/mm/yyyy HH:mm WIB".
+  Nama file `laporan-laba-rugi-{periode}-{awal}[-sd-{akhir}].pdf`.
+
 ---
 
 ## 4. Komponen (buat sebagai Blade component di `resources/views/components/`)
@@ -257,7 +283,8 @@ Ubah `pencil`, Hapus `trash-2`, Sukses `circle-check`, Error `circle-x`, Peringa
 `triangle-alert`, Gambar kosong `image`, Tutup toast `x`, Tampilkan password `eye`,
 Sembunyikan password `eye-off`, Kelola Data Bahan Baku & Resep `package`, Mapping Resep
 `book-open`, Transaksi Penjualan / Keranjang `shopping-cart`, Kurangi jumlah `minus`,
-Tunai `banknote`, QRIS `qr-code`, Tutup Kasir `wallet`, Pengeluaran Operasional `receipt`. Ukuran 18–20px (ikon tutup toast 16px), stroke 1.75.
+Tunai `banknote`, QRIS `qr-code`, Tutup Kasir `wallet`, Pengeluaran Operasional `receipt`,
+Laporan Laba Rugi / pesan data kosong `file-text`, Ekspor PDF `file-down`. Ukuran 18–20px (ikon tutup toast 16px), stroke 1.75.
 Ikon dipasang sekali saat halaman dimuat, sehingga elemen yang dibuat Alpine belakangan
 (mis. baris baru di form resep) memakai tombol teks, bukan ikon.
 
