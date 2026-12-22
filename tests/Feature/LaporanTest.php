@@ -2,13 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\LaporanController;
 use App\Models\DetailTransaksi;
 use App\Models\Menu;
 use App\Models\PengeluaranOperasional;
 use App\Models\Resep;
 use App\Models\Transaksi;
 use App\Models\User;
+use Carbon\CarbonPeriod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -439,5 +442,79 @@ class LaporanTest extends TestCase
             ->assertOk()
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false);
+    }
+
+    // ---------- S3-04: kasus batas dan basis path (docs/PENGUJIAN.md Sprint 3) ----------
+
+    public function test_tanggal_acuan_kosong_dan_hari_ini_diterima(): void
+    {
+        $this->jual('2026-12-22 08:00:00', ['Americano' => 1]);
+        $this->jual('2026-12-21 08:00:00', ['Americano' => 1]);
+
+        foreach (['?tanggal=', '?tanggal=2026-12-22'] as $query) {
+            $this->actingAs($this->admin)->get(route('laporan.laba-rugi', 'harian').$query)
+                ->assertOk()
+                ->assertSessionHasNoErrors()
+                ->assertViewHas('omzet', 15000)
+                ->assertSee($this->angka('periode', '22/12/2026'), false);
+        }
+    }
+
+    public function test_mingguan_tanggal_acuan_hari_minggu(): void
+    {
+        $this->jual('2026-12-13 23:59:59', ['Americano' => 1]);  // Minggu sebelumnya
+        $this->jual('2026-12-14 00:00:00', ['Americano' => 1]);  // Senin
+        $this->jual('2026-12-20 23:59:59', ['Aren Latte' => 1]); // Minggu = tanggal acuan
+        $this->jual('2026-12-21 00:00:00', ['Americano' => 1]);  // Senin berikutnya
+
+        $this->actingAs($this->admin)
+            ->get(route('laporan.laba-rugi', ['periode' => 'mingguan', 'tanggal' => '2026-12-20']))
+            ->assertOk()
+            ->assertViewHas('omzet', 34000)
+            ->assertSee($this->angka('periode', '14/12/2026 – 20/12/2026'), false);
+    }
+
+    public function test_ekspor_pdf_periode_tidak_dikenal_dianggap_harian(): void
+    {
+        $this->jual('2026-12-22 10:00:00', ['Aren Latte' => 1]);
+        $this->jual('2026-12-21 10:00:00', ['Americano' => 1]);
+
+        $respons = $this->actingAs($this->admin)->get('/admin/laporan/laba-rugi/tahunan/pdf');
+
+        $respons->assertOk()->assertDownload('laporan-laba-rugi-harian-2026-12-22.pdf');
+        $teks = $this->teksPdf($respons->getContent());
+        $this->assertStringContainsString('(Laporan Laba Rugi Harian)', $teks);
+        $this->assertStringContainsString('(Rp 19.000)', $teks);
+        $this->assertStringNotContainsString('(Rp 34.000)', $teks);
+    }
+
+    /**
+     * Basis path hitungLabaBersih() jalur 2–4: satu bagian belum dihitung sebelumnya
+     * (method privat, dipanggil lewat ReflectionMethod). Jalur 1 dibuktikan lewat route.
+     */
+    public static function dataBagianBelumDihitung(): array
+    {
+        return [
+            'omzet belum dihitung' => [['hitungHPP', 'hitungBiayaOperasional']],
+            'hpp belum dihitung' => [['hitungOmzet', 'hitungBiayaOperasional']],
+            'biaya operasional belum dihitung' => [['hitungOmzet', 'hitungHPP']],
+        ];
+    }
+
+    #[DataProvider('dataBagianBelumDihitung')]
+    public function test_hitung_laba_bersih_menghitung_bagian_yang_belum_ada(array $sudahDihitung): void
+    {
+        // 19.000 − 6.399 − 5.000 = 7.601
+        $this->jual('2026-12-22 10:00:00', ['Aren Latte' => 1]);
+        $this->pengeluaran('2026-12-22', 5000);
+
+        $periode = CarbonPeriod::create('2026-12-22', '2026-12-22');
+        $controller = new LaporanController;
+
+        foreach ($sudahDihitung as $method) {
+            (new \ReflectionMethod($controller, $method))->invoke($controller, $periode);
+        }
+
+        $this->assertSame(7601, (new \ReflectionMethod($controller, 'hitungLabaBersih'))->invoke($controller, $periode));
     }
 }

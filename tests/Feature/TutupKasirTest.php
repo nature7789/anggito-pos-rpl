@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\TutupKasirController;
 use App\Models\Transaksi;
 use App\Models\TutupKasir;
 use App\Models\User;
@@ -291,5 +292,76 @@ class TutupKasirTest extends TestCase
             ->assertSee('Anomali')
             ->assertSee('&lt;b&gt;Uang titipan&lt;/b&gt;', false)
             ->assertDontSee('<b>Uang titipan</b>', false);
+    }
+
+    // ---------- S3-04: kasus batas dan basis path (docs/PENGUJIAN.md Sprint 3) ----------
+
+    /**
+     * Batas 10% dari total kas 50.000 (tepat 10% kurang = 45.000 sudah diuji di atas).
+     */
+    public static function dataBatasSepuluhPersen(): array
+    {
+        return [
+            'lebih tepat 10%' => [55000, false],
+            'kurang 10% lebih 1 rupiah' => [44999, true],
+            'lebih 10% lebih 1 rupiah' => [55001, true],
+        ];
+    }
+
+    #[DataProvider('dataBatasSepuluhPersen')]
+    public function test_batas_sepuluh_persen_saat_simpan(int $uangFisik, bool $wajibKeterangan): void
+    {
+        $respons = $this->simpan(['uang_fisik' => $uangFisik]);
+
+        if ($wajibKeterangan) {
+            $respons->assertSessionHasErrors(['keterangan' => 'Keterangan wajib diisi karena selisih lebih dari 10%']);
+            $this->assertSame(0, TutupKasir::count());
+
+            $this->simpan(['uang_fisik' => $uangFisik, 'keterangan' => 'Selisih sudah dicek ulang'])
+                ->assertSessionHasNoErrors();
+        } else {
+            $respons->assertSessionHasNoErrors();
+        }
+
+        $tutup = TutupKasir::first();
+        $this->assertSame($uangFisik - 50000, $tutup->selisih);
+        // Rumus controller (cekSelisihBesar) dan model (isAnomali) harus memberi hasil sama
+        $this->assertSame($wajibKeterangan, $tutup->isAnomali());
+    }
+
+    /**
+     * Basis path simpan() jalur 6: selisih ≤ 10% tetapi keterangan terlalu panjang.
+     */
+    public function test_keterangan_lebih_dari_16000_karakter_ditolak(): void
+    {
+        $this->simpan(['uang_fisik' => 50000, 'keterangan' => str_repeat('é', 16001)])
+            ->assertSessionHasErrors(['keterangan' => 'Keterangan maksimal 16.000 karakter']);
+        $this->assertSame(0, TutupKasir::count());
+
+        $this->simpan(['uang_fisik' => 50000, 'keterangan' => str_repeat('é', 16000)])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(16000, mb_strlen(TutupKasir::first()->keterangan));
+    }
+
+    /**
+     * Basis path hitungSelisih() jalur 2: total kas belum dihitung, jadi dihitung dulu.
+     */
+    public function test_hitung_selisih_menghitung_total_tunai_jika_belum_dihitung(): void
+    {
+        $this->assertSame(-4000, (new TutupKasirController)->hitungSelisih(46000));
+        $this->assertSame(2000, (new TutupKasirController)->hitungSelisih(52000));
+        $this->assertSame(0, (new TutupKasirController)->hitungSelisih(50000));
+    }
+
+    /**
+     * Basis path cekSelisihBesar() jalur 3 (method privat, dipanggil lewat ReflectionMethod).
+     */
+    public function test_cek_selisih_besar_menghitung_total_tunai_jika_belum_dihitung(): void
+    {
+        $cek = new \ReflectionMethod(TutupKasirController::class, 'cekSelisihBesar');
+
+        $this->assertFalse($cek->invoke(new TutupKasirController, 5000));
+        $this->assertTrue($cek->invoke(new TutupKasirController, 5001));
+        $this->assertTrue($cek->invoke(new TutupKasirController, -5001));
     }
 }

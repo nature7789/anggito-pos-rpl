@@ -194,4 +194,29 @@ class LaporanModelTest extends TestCase
     {
         $this->assertCount(0, DetailTransaksi::getMenuTerlaris($this->periode('2026-12-22', '2026-12-22')));
     }
+
+    // ---------- S3-04 (docs/PENGUJIAN.md Sprint 3) ----------
+
+    public function test_menu_hidden_yang_terjual_tetap_masuk_menu_terlaris(): void
+    {
+        $this->jual('2026-12-22 08:00:00', ['Americano' => 2, 'Aren Latte' => 1]);
+        Menu::where('nama_menu', 'Americano')->update(['status' => 'Hidden']);
+
+        $hasil = DetailTransaksi::getMenuTerlaris($this->periode('2026-12-22', '2026-12-22'));
+
+        $this->assertSame(['Americano', 'Aren Latte'], $hasil->pluck('nama_menu')->all());
+    }
+
+    public function test_hpp_memakai_harga_beli_saat_ini(): void
+    {
+        $this->jual('2026-12-22 10:00:00', ['Americano' => 1]);
+        $periode = $this->periode('2026-12-22', '2026-12-22');
+
+        // 18×150 + 770 = 3.470
+        $this->assertSame(3470, DetailTransaksi::hitungHPP($periode));
+
+        // Harga beli Biji Kopi naik: 18×200 + 770 = 4.370; laporan periode lama ikut berubah (deviasi No 90)
+        BahanBaku::where('nama_bahan', 'Biji Kopi')->update(['harga_beli' => 200]);
+        $this->assertSame(4370, DetailTransaksi::hitungHPP($periode));
+    }
 }

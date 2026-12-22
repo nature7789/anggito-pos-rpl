@@ -140,6 +140,9 @@ Setiap perbedaan dicatat di sini, karena akan dibahas di Review Sprint.
 | 95 | Function dan atribut tambahan | — | `DetailTransaksi::getMenuTerjualTanpaResep(periode)`; helper privat `buatPeriode()`, `dataLaporan()`, `jenisPeriode()`, `tanggalAcuan()`, `DetailTransaksi::terjualDalamPeriode()`, `PengeluaranOperasional::dalamPeriode()`; konstanta `LaporanController::PERIODE`; atribut privat `$transaksi`, `$omzet`, `$hpp`, `$biayaOperasional` (dipakai ulang `hitungLabaBersih(periode)`) | Layar dan PDF memakai satu jalur hitung (`dataLaporan()`) | Catatan (function tambahan) |
 | 96 | Teks tambahan | — | "Tidak ada pengeluaran operasional pada periode ini"; "Laba Bersih = Omzet − HPP − Biaya Operasional. HPP dihitung dari resep dan harga beli saat ini."; "Dicetak: dd/mm/yyyy HH:mm WIB" (PDF) | Disetujui Ridho | Catatan |
 | 97 | Tampilan laporan dan PDF | — | DashboardView = `dashboard/admin` (DashboardAdminView); tanpa grafik (use case 4.3.5); sidebar "Laporan Laba Rugi" (`file-text`); tombol "Ekspor PDF" (`file-down`). PDF: `barryvdh/laravel-dompdf` ^3.1, A4, font bawaan Helvetica, teks ASCII ("-" bukan "−"), tanpa folder `storage/fonts`; nama file `laporan-laba-rugi-{periode}-{awal}[-sd-{akhir}].pdf` | Font bawaan PDF tanpa file font di hosting; Helvetica tidak punya "−" (U+2212) | DESIGN 3.1, 3.3, 3.11, dan 5 disesuaikan |
+| 98 | Temuan T1 (S3-04): batas uang fisik tutup kasir (SRS 6.1 e.1, 6.2 e.1) | Uang fisik berupa angka tidak negatif | Validasi mengizinkan uang fisik sampai 4.294.967.295, tetapi kolom `selisih` bertipe INT bertanda (maks 2.147.483.647). Contoh total kas 50.000 + uang fisik 3.000.000.000 → selisih di luar batas kolom; di MySQL (strict) diduga muncul error 500, bukan pesan validasi | Ditemukan dari analisis kode saat S3-04; feature test SQLite tidak bisa mendeteksi (bilangan bulat 64-bit). Bukti menunggu uji manual BB-K17 | Coding diperbaiki di S3-06 (rencana terpisah) |
+| 99 | Periode laporan (SRS 6.2 e.4) | "Validasi periode laporan wajib dipilih" | Periode kosong atau tidak dikenal dianggap Harian, tanpa pesan error (layar dan PDF) | Ditemukan saat pencocokan S3-04; perilaku sudah diterapkan di S3-03 (No 89). Diuji BB-R12 dan BB-E07 | Catatan; dibahas di Review Sprint |
+| 100 | Temuan T2 (S3-04): pesan keterangan tutup kasir | — | Jika `keterangan` dikirim sebagai array (hanya lewat request buatan, bukan form) dan selisih ≤ 10%, pesan yang muncul "Keterangan wajib diisi karena selisih lebih dari 10%" | Pesan `keterangan.string` memakai kalimat yang sama dengan `keterangan.required`; tidak bisa terjadi lewat form | Catatan |
 
 ### Daftar screenshot untuk laporan RPL
 - [ ] Struktur folder project dan `.env` (tanpa password)
@@ -234,8 +237,9 @@ Catatan deviasi Sprint 2 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No
 | S3-01 | Tutup Kasir: total tunai ideal, input uang fisik, selisih otomatis, keterangan wajib dan anomali jika > 10% | 4.1 SCP-005 a–b, 4.3.5, 4.5.2.5, 4.6.5, 5.1.3 f, 6.1 e, 6.2 e | sprint3-tutup-kasir | Selesai | 2026-12-22 |
 | S3-02 | Pengeluaran Operasional: form kategori, nominal, tanggal, keterangan + validasi | 4.1 SCP-005 c, 4.3.5, 4.5.2.5, 4.6.5, 6.1 e.3–4, 6.2 e.3 | sprint3-pengeluaran | Selesai | 2026-12-22 |
 | S3-03 | Dashboard, Laba Rugi, Ekspor PDF | 4.1 SCP-005 d–f, 4.3.5, 4.5.2.5, 4.6.5, 5.1.2.1 d, 6.1 e.5, 6.2 e.4 | sprint3-laporan | Selesai | 2026-12-22 |
-| S3-04 | Pengujian Sprint 3 | Pertemuan 14 | sprint3-testing | Belum | |
+| S3-04 | Pengujian Sprint 3: feature test (white box + basis path) dan skenario black box SCP-005 | Pertemuan 14 | sprint3-testing | Selesai (otomatis); uji manual menyusul | 2026-12-22 |
 | S3-05 | Perbarui paket lama hasil `composer audit` (27 advisory di 8 paket lama: guzzlehttp/guzzle, league/commonmark, symfony/error-handler, http-foundation, http-kernel, mailer, mime, routing; bukan dari paket dompdf). **Dikerjakan sebelum hosting diperbarui**, rencana dibuat terpisah | — (pemeliharaan) | (ditentukan saat rencana) | Belum | |
+| S3-06 | Perbaiki Temuan T1: batas validasi uang fisik vs kolom `selisih` (deviasi No 98), rencana dibuat terpisah | 6.1 e.1, 6.2 e.1 | (ditentukan saat rencana) | Belum | |
 
 ### Hasil test
 | Tanggal | Perintah | Hasil |
@@ -244,6 +248,7 @@ Catatan deviasi Sprint 2 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No
 | 2026-12-22 | `php artisan test` | S3-02: 348 test, 1401 assertions, lulus (+31 test: `PengeluaranTest`, `PengeluaranModelTest`); `npm run build` berhasil; cek browser oleh Ridho sesuai |
 | 2026-12-22 | `php artisan test` | S3-03 tahap 1 (dashboard, laba rugi): 374 test, 1501 assertions, lulus; `npm run build` berhasil; cek browser oleh Ridho sesuai |
 | 2026-12-22 | `php artisan test` | S3-03 tahap 2 (ekspor PDF): 383 test, 1553 assertions, lulus (+35 test dari S3-02: `LaporanTest`, `LaporanModelTest`); ekspor PDF bulanan 880 transaksi + 60 pengeluaran 0,17–0,30 detik (SQLite test; batas SRS 5.1.2.1 d 3 detik); `npm run build` berhasil; cek browser oleh Ridho sesuai. `vendor/` 8.960 → 9.282 file (+322) |
+| 2026-12-22 | `php artisan test` | S3-04: 399 test, 1612 assertions, lulus (+16 test: batas 10%, keterangan 16.000 karakter, basis path `hitungSelisih()`/`cekSelisihBesar()`/`hitungLabaBersih()`, batas nominal, tanggal acuan kosong/hari ini, mingguan dengan acuan hari Minggu, PDF periode tidak dikenal, menu Hidden di menu terlaris, HPP memakai harga beli saat ini) |
 
 ### File S3-01
 `TutupKasirController`, model `TutupKasir` (baru), `Transaksi` (`getTotalTunai()`), `User` (relasi `tutupKasir()`),
@@ -291,6 +296,26 @@ test `LaporanTest`, `LaporanModelTest`. Deviasi: No 88–97.
 - [ ] Halaman 403 saat Kasir membuka `/admin/laporan/laba-rugi`
 - [ ] Coding LaporanController dan `DetailTransaksi::hitungHPP()`
 - [ ] Hasil `php artisan test`
+- [ ] Hasil `php artisan test --testdox` (bagian TutupKasir, Pengeluaran, Laporan)
+- [ ] BB-K02 (pratinjau Lebih/Kurang/Pas dan kotak merah), BB-K06/BB-K07 (pesan keterangan), BB-K08 (badge Anomali + baris `laravel.log`), BB-K13 (toast kuning), BB-K17 (tampilan saat ini, bukti Temuan T1)
+- [ ] BB-P01, BB-P11 (semua pesan sekaligus), BB-P02 (toast)
+- [ ] BB-D01, BB-D02
+- [ ] BB-R01, BB-R02 (laba minus merah), BB-R04, BB-R05/BB-R06 (periode mingguan), BB-R10 (toast tanggal)
+- [ ] BB-E02 dan BB-E03 (file PDF terbuka)
+- [ ] BB-A02 (403), BB-N06 (tab Network), BB-N08 (tampilan tablet)
+- [ ] Uji manual Sprint 3 sesuai `docs/PENGUJIAN.md` Sprint 3 bagian 3.2
+
+### Skenario black box Sprint 3 (rincian di `docs/PENGUJIAN.md` bagian Sprint 3)
+| No | Skenario | Hasil yang diharapkan | Status |
+|---|---|---|---|
+| 1 | Tutup Kasir: BB-K01–K18 (18 skenario) | Sesuai SRS 6.1 e.1–2 / 6.2 e.1–2 (`docs/PENGUJIAN.md` Sprint 3 2.9) | 14 lulus otomatis; 15 menunggu uji manual (4 di antaranya manual saja) |
+| 2 | Pengeluaran Operasional: BB-P01–P14 (14 skenario) | Sesuai SRS 6.1 e.3–4 / 6.2 e.3 (2.10) | 12 lulus otomatis; 10 menunggu uji manual (2 di antaranya manual saja) |
+| 3 | Dashboard: BB-D01–D04 (4 skenario) | Sesuai SCP-005 d, 6.2 e.4 (2.11) | 4 lulus otomatis; 2 menunggu uji manual |
+| 4 | Laporan Laba Rugi: BB-R01–R17 (17 skenario) | Sesuai SCP-005 e, 6.1 e.5 / 6.2 e.4 (2.12) | 16 lulus otomatis; 11 menunggu uji manual (1 di antaranya manual saja) |
+| 5 | Ekspor PDF: BB-E01–E09 (9 skenario) | Sesuai SCP-005 f, 5.1.2.1 d (2.13) | 8 lulus otomatis; 7 menunggu uji manual (1 di antaranya manual saja) |
+| 6 | Hak akses: BB-A01–A03 (3 skenario) | SRS 5.1.3 b, d (2.14) | 3 lulus otomatis; 3 menunggu uji manual |
+| 7 | Non-fungsional: BB-N06–N08 (3 skenario) | SRS 5.1.2 b, 5.1.2.1 d, tampilan tablet (2.15) | 1 lulus otomatis; 3 menunggu uji manual (2 di antaranya manual saja) |
+| 8 | White box basis path: `simpan()` V(G)=6, `hitungSelisih()` V(G)=2, `cekSelisihBesar()` V(G)=3, `store()` + `validasiInput()` V(G)=7, `labaRugi()` V(G)=6, `hitungOmzet()`/`hitungHPP()`/`hitungBiayaOperasional()` V(G)=1, `DetailTransaksi::hitungHPP()` V(G)=2, `hitungLabaBersih()` V(G)=4 | Semua jalur yang mungkin terjadi teruji (`docs/PENGUJIAN.md` Sprint 3 1.2) | 32/32 jalur lulus (6 jalur ditutup test baru S3-04; 1 jalur `store()` tidak mungkin terjadi) |
 
 Catatan deviasi Sprint 3 dilanjutkan di tabel catatan deviasi Sprint 1 (mulai No 73).
 
