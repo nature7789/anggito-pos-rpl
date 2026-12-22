@@ -205,4 +205,31 @@ class PengeluaranTest extends TestCase
             ->assertSee('value="2026-12-20"', false)
             ->assertSee('value="Isi ulang &lt;b&gt;gas&lt;/b&gt;"', false);
     }
+
+    // ---------- S3-04: kasus batas dan basis path (docs/PENGUJIAN.md Sprint 3) ----------
+
+    /**
+     * Pendukung basis path store() + validasiInput(): semua pesan dikumpulkan sekaligus.
+     */
+    public function test_semua_input_kosong_menampilkan_semua_pesan(): void
+    {
+        $this->simpan(['kategori' => '', 'jumlah' => '', 'tanggal' => '', 'keterangan' => ''])
+            ->assertRedirect(route('pengeluaran.create'))
+            ->assertSessionHasErrors([
+                'kategori' => 'Kategori wajib dipilih',
+                'jumlah' => 'Nominal harus berupa angka positif',
+                'tanggal' => 'Tanggal wajib diisi',
+            ])
+            ->assertSessionDoesntHaveErrors('keterangan');
+
+        $this->assertSame(0, PengeluaranOperasional::count());
+    }
+
+    public function test_nominal_batas_bawah_dan_atas_diterima(): void
+    {
+        $this->simpan($this->dataValid(['jumlah' => '1']))->assertSessionHasNoErrors();
+        $this->simpan($this->dataValid(['jumlah' => '4294967295']))->assertSessionHasNoErrors();
+
+        $this->assertSame([1, 4294967295], PengeluaranOperasional::orderBy('id_pengeluaran')->pluck('jumlah')->all());
+    }
 }
